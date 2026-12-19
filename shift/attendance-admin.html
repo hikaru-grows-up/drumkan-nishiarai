@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ドラム缶 打刻の確認・修正(店長用)</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.scroll{overflow-x:auto}
+[hidden]{display:none !important}
+table.t{width:100%;border-collapse:collapse;min-width:620px;font-variant-numeric:tabular-nums}
+table.t th,table.t td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;white-space:nowrap}
+table.t th{font-size:13px;color:var(--muted)}
+table.t td.r,table.t th.r{text-align:right}
+tr.off td{color:var(--muted);text-decoration:line-through}
+tr.off td.act{text-decoration:none}
+.tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700;background:var(--warn-soft);color:var(--warn)}
+.tag.ok{background:var(--acc-soft);color:var(--acc)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.linkbtn{border:0;background:none;color:var(--navy);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:6px 4px;min-height:36px}
+.linkbtn.dng{color:var(--danger)}
+</style>
+</head>
+<body>
+<main class="wrap wide">
+  <header class="head">
+    <div><small>ドラム缶　西新井店</small><h1>打刻の確認・修正(店長用)</h1></div>
+    <div class="who"><span id="who"></span><br><button class="btn sm" id="logout">ログアウト</button></div>
+  </header>
+
+  <section class="card">
+    <div class="row2">
+      <label class="f">期間の始まり(営業日)<input class="in" type="date" id="from"></label>
+      <label class="f">期間の終わり(営業日)<input class="in" type="date" id="to"></label>
+    </div>
+    <label class="f">スタッフ<select class="sel" id="staff"><option value="">全員</option></select></label>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn pri" id="show" type="button">表示する</button>
+      <button class="btn" id="addbtn" type="button">押し忘れを追加する</button>
+      <a class="btn" href="../index.html">管理メニューへ</a>
+    </div>
+    <div class="msg err" id="err" role="alert" hidden></div>
+    <p class="hint" id="loading" aria-live="polite"></p>
+  </section>
+
+  <section class="card" id="editor" hidden aria-labelledby="ed-title">
+    <h2 id="ed-title">打刻の修正</h2>
+    <p class="hint" id="ed-info"></p>
+    <div class="row2">
+      <label class="f" id="ed-staff-wrap">スタッフ<select class="sel" id="ed-staff"></select></label>
+      <label class="f">種別<select class="sel" id="ed-type"><option value="in">出勤</option><option value="out">退勤</option><option value="bs">休憩入</option><option value="be">休憩終</option></select></label>
+    </div>
+    <label class="f">日時<input class="in" type="datetime-local" id="ed-at"></label>
+    <label class="f">理由(必須・100字まで)<input class="in" id="ed-reason" maxlength="100" placeholder="例: 退勤の押し忘れ"></label>
+    <div class="msg err" id="ed-err" role="alert" hidden></div>
+    <div class="msg warn" id="ed-warn" role="status" hidden></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn pri" id="ed-save" type="button">保存する</button>
+      <button class="btn" id="ed-cancel" type="button">やめる</button>
+    </div>
+    <p class="hint">元の記録は消えず、「取消」として履歴に残ります。誰がいつ直したかも記録されます。</p>
+  </section>
+
+  <section class="card" id="warns" hidden>
+    <h2>確認が必要な点</h2>
+    <div id="warn-list"></div>
+  </section>
+
+  <section class="card">
+    <h2>勤務の一覧(出勤〜退勤)</h2>
+    <div class="scroll"><table class="t" id="shifts"></table></div>
+  </section>
+
+  <section class="card">
+    <h2>打刻の記録(修正の履歴を含む)</h2>
+    <div class="scroll"><table class="t" id="recs"></table></div>
+  </section>
+</main>
+
+<script src="config.js"></script>
+<script src="auth.js"></script>
+<script>
+(function(){
+  var S=Auth.guard('admin'); if(!S)return;
+  var $=function(i){return document.getElementById(i)};
+  var TL={in:'出勤',out:'退勤',bs:'休憩入',be:'休憩終'}, mode=null, target=null, people=[];
+  function pad(n){return n<10?'0'+n:''+n}
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function dstr(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+  function hm(ts){var d=new Date(ts+9*3600000);return pad(d.getUTCHours())+':'+pad(d.getUTCMinutes())}
+  function hmm(min){return min==null?'':Math.floor(min/60)+':'+pad(min%60)}
+  function local(at){return at.slice(0,10).replace(/\//g,'-')+'T'+at.slice(11,16)} // 2026/12/19 18:00:00 → 2026-12-19T18:00
+  $('who').textContent=S.name+'(管理者)';
+  $('logout').onclick=function(){Auth.logout();location.href=Auth.urls.login};
+
+  var biz=new Date(Date.now()-6*3600000), start=new Date(biz.getTime()-13*86400000);
+  $('from').value=dstr(start);$('to').value=dstr(biz);
+
+  function showErr(id,m){$(id).textContent=m;$(id).hidden=!m}
+  function load(){
+    showErr('err','');$('loading').textContent='読み込み中…';
+    return Auth.call('attendance.list',{from:$('from').value,to:$('to').value,staffId:$('staff').value},S.token).then(function(r){
+      $('loading').textContent='';
+      if(!r.ok){if(!Auth.expired(r))showErr('err',r.message||'読み込めませんでした');return}
+      render(r.data);
+    });
+  }
+  function render(d){
+    var w=d.warnings||[];
+    $('warns').hidden=!w.length;
+    $('warn-list').innerHTML=w.map(function(x){return '<div class="msg warn" style="margin-bottom:6px">'+esc(x.name)+': '+esc(x.msg)+'</div>'}).join('');
+    $('shifts').innerHTML='<thead><tr><th>営業日</th><th>名前</th><th>出勤</th><th>退勤</th><th class="r">休憩(分)</th><th class="r">実働</th></tr></thead><tbody>'+
+      (d.shifts.length?d.shifts.map(function(s){
+        return '<tr><td>'+esc(s.bday)+'</td><td>'+esc(s.name)+'</td><td>'+hm(s.inTs)+'</td><td>'+(s.open?'<span class="tag">未退勤</span>':hm(s.outTs))+'</td><td class="r">'+s.breakMin+'</td><td class="r">'+(s.open?'':hmm(s.workedMin))+'</td></tr>'}).join('')
+        :'<tr><td colspan="6" class="hint">この期間の勤務はありません</td></tr>')+'</tbody>';
+    $('recs').innerHTML='<thead><tr><th>日時</th><th>名前</th><th>種別</th><th>状態</th><th>メモ</th><th></th></tr></thead><tbody>'+
+      (d.records.length?d.records.map(function(r){
+        var act=r.valid?'<button class="linkbtn" data-a="edit" data-rid="'+esc(r.rid)+'">直す</button><button class="linkbtn dng" data-a="cancel" data-rid="'+esc(r.rid)+'">取消</button>':'';
+        return '<tr class="'+(r.valid?'':'off')+'"><td>'+esc(r.at.slice(5,16))+'</td><td>'+esc(r.name)+'</td><td>'+TL[r.t]+'</td><td>'+(r.valid?'<span class="tag ok">有効</span>':'<span class="tag">取消</span>')+'</td><td>'+esc(r.memo)+(r.prev?' <small>(元: '+esc(r.prev)+')</small>':'')+'</td><td class="act">'+act+'</td></tr>'}).join('')
+        :'<tr><td colspan="6" class="hint">この期間の記録はありません</td></tr>')+'</tbody>';
+    window._recs=d.records;
+  }
+  function openEditor(m,rec){
+    mode=m;target=rec||null;showErr('ed-err','');$('ed-warn').hidden=true;$('ed-reason').value='';
+    $('editor').hidden=false;
+    $('ed-title').textContent=m==='add'?'押し忘れの追加':'打刻の修正';
+    $('ed-staff-wrap').style.display=m==='add'?'':'none';
+    if(m==='add'){
+      $('ed-info').textContent='押し忘れた打刻を、あとから足します。';
+      $('ed-staff').value=$('staff').value||''; $('ed-type').value='out';
+      var n=new Date(Date.now()+9*3600000); $('ed-at').value=n.getUTCFullYear()+'-'+pad(n.getUTCMonth()+1)+'-'+pad(n.getUTCDate())+'T'+pad(n.getUTCHours())+':'+pad(n.getUTCMinutes());
+    }else{
+      $('ed-info').textContent=rec.name+' さんの「'+TL[rec.t]+'」を直します(元の日時: '+rec.at.slice(0,16)+')。';
+      $('ed-type').value=rec.t;$('ed-at').value=local(rec.at);
+    }
+    $('editor').scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  function save(){
+    var reason=$('ed-reason').value.trim();
+    if(!reason){showErr('ed-err','理由を入れてください');return}
+    var at=$('ed-at').value; if(!at){showErr('ed-err','日時を入れてください');return}
+    var d={action:mode,at:at.replace('T',' '),type:$('ed-type').value,reason:reason};
+    if(mode==='add'){d.staffId=$('ed-staff').value;if(!d.staffId){showErr('ed-err','スタッフを選んでください');return}}
+    else d.rid=target.rid;
+    $('ed-save').disabled=true;showErr('ed-err','');
+    Auth.call('attendance.fix',d,S.token).then(function(r){
+      $('ed-save').disabled=false;
+      if(!r.ok){if(!Auth.expired(r))showErr('ed-err',r.message||'保存できませんでした');return}
+      var w=r.data.warnings||[];
+      $('editor').hidden=true;
+      return load().then(function(){if(w.length)alert('保存しました。ただし、次の点を確認してください。\n\n'+w.join('\n'))});
+    });
+  }
+  function find(rid){var l=window._recs||[];for(var i=0;i<l.length;i++)if(l[i].rid===rid)return l[i]}
+  document.addEventListener('click',function(e){
+    var b=e.target.closest('button[data-a]');if(!b)return;
+    var rec=find(b.dataset.rid);if(!rec)return;
+    if(b.dataset.a==='edit')openEditor('edit',rec);
+    if(b.dataset.a==='cancel'){
+      var reason=prompt(rec.name+' さんの「'+TL[rec.t]+' '+rec.at.slice(5,16)+'」を取り消します。理由を入れてください:');
+      if(reason==null)return; reason=reason.trim(); if(!reason){alert('理由が必要です');return}
+      Auth.call('attendance.fix',{action:'cancel',rid:rec.rid,reason:reason},S.token).then(function(r){
+        if(!r.ok){if(!Auth.expired(r))showErr('err',r.message||'取り消せませんでした');return}
+        load();
+      });
+    }
+  });
+  $('show').onclick=load;
+  $('addbtn').onclick=function(){openEditor('add')};
+  $('ed-save').onclick=save;
+  $('ed-cancel').onclick=function(){$('editor').hidden=true};
+
+  // スタッフ一覧(名簿)は、シフト管理のAPIから取る(有効な人だけ。タブレット用アカウントは入らない)
+  Auth.call('attendance.staffList',{},S.token).then(function(r){
+    if(!r.ok){if(!Auth.expired(r))showErr('err',r.message||'スタッフ一覧を読み込めませんでした');return}
+    people=r.data.staff;
+    var opts=people.map(function(p){return '<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>'}).join('');
+    $('staff').innerHTML='<option value="">全員</option>'+opts;
+    $('ed-staff').innerHTML='<option value="">選んでください</option>'+opts;
+  }).then(load);
+})();
+</script>
+</body>
+</html>
