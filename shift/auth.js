@@ -5,6 +5,11 @@
  * 旧画面と同じ番号('S002' → '2')にしてある。シフトをGAS側に移すときに外す。 */
 (function (root) {
   var SKEY = 'drum-session-v2';
+  // auth.js の置き場所を基準に、ログイン画面・管理者トップ・シフト提出の場所を決める。
+  // (どのフォルダのページから呼んでも、同じ場所に飛べる)
+  var BASE = (document.currentScript && document.currentScript.src) || location.href;
+  var URLS = { login: new URL('index.html', BASE).href, top: new URL('../index.html', BASE).href, submit: new URL('submit.html', BASE).href, tablet: new URL('../tablet.html', BASE).href };
+  function home(role) { return role === 'admin' ? URLS.top : (role === 'tablet' ? URLS.tablet : URLS.submit); }
   // お店の名簿は staff.local.js(このPCだけ)にある。無ければダミー名簿で動く。
   var L = root.STAFF_LOCAL;
   var base = L ? L.users : [
@@ -25,15 +30,14 @@
   }
 
   // 戻り値: Promise<{ok:true, session} | {ok:false, msg}>
-  function login(email, password, mode) {
+  function login(email, password) {
     if (!email || !password) return Promise.resolve({ ok: false, msg: 'Gmailとパスワードを入れてください。' });
     return call('auth.login', { email: email, password: password }).then(function (r) {
       if (!r.ok) return { ok: false, msg: r.message || 'ログインできませんでした。' };
       var d = r.data;
-      // 管理者モードは、管理者権限を持つ人だけ通す(判定の元はGAS側の名簿)
-      if (mode === 'admin' && d.role !== 'admin') return { ok: false, msg: '管理者の権限がありません。' };
+      // 管理者かどうかは、GAS側の名簿の「権限」で決まる(ここでは受け取るだけ)
       var s = { id: ids.fromGas(d.id), gasId: d.id, name: d.name,
-        role: mode === 'admin' ? 'admin' : 'user', exp: d.exp, token: d.token };
+        role: d.role === 'admin' ? 'admin' : (d.role === 'tablet' ? 'tablet' : 'user'), exp: d.exp, token: d.token };
       sessionStorage.setItem(SKEY, JSON.stringify(s));
       return { ok: true, session: s };
     });
@@ -52,16 +56,20 @@
   function logout() { sessionStorage.removeItem(SKEY); if (root.ShiftData && root.ShiftData.clearLocal) root.ShiftData.clearLocal(); }
   // サーバーの返事が「ログインが切れた/権限がない」なら、ログイン画面に戻す。戻したら true。
   function expired(r) {
-    if (r && !r.ok && (r.error === 'unauthorized')) { logout(); location.replace('index.html'); return true; }
+    if (r && !r.ok && (r.error === 'unauthorized')) { logout(); location.replace(URLS.login); return true; }
     return false;
   }
   // 画面の入口で呼ぶ。条件を満たさなければログインへ戻す。
   // 見た目の判定だけでなく、サーバー(auth.me)にも確認し、無効にされた人はその場で戻す。
   function guard(role) {
     var s = session();
-    if (!s || (role === 'admin' && s.role !== 'admin')) { location.replace('index.html'); return null; }
+    if (!s) { location.replace(URLS.login); return null; }
+    // 管理者ページを権限のない人が開いたら、その人の入口(シフト提出)へ戻す
+    if (role === 'admin' && s.role !== 'admin') { location.replace(home(s.role)); return null; }
+    // シフト提出は店舗タブレットでは使えない
+    if (role === 'user' && s.role === 'tablet') { location.replace(home(s.role)); return null; }
     call('auth.me', {}, s.token).then(function (r) {
-      if (!r.ok && (r.error === 'unauthorized' || r.error === 'forbidden')) { logout(); location.replace('index.html'); }
+      if (!r.ok && (r.error === 'unauthorized' || r.error === 'forbidden')) { logout(); location.replace(URLS.login); }
     });
     return s;
   }
@@ -74,5 +82,5 @@
     });
     if (lb && lb.main && lb.sub) root.Auth.LUNCH_BACKUP = { main: ids.fromGas(lb.main), sub: ids.fromGas(lb.sub) };
   }
-  root.Auth = { setStaff: setStaff, ids: ids, expired: expired, login: login, session: session, logout: logout, guard: guard, call: call, USERS: USERS, LUNCH_BACKUP: LUNCH_BACKUP };
+  root.Auth = { urls: URLS, home: home, setStaff: setStaff, ids: ids, expired: expired, login: login, session: session, logout: logout, guard: guard, call: call, USERS: USERS, LUNCH_BACKUP: LUNCH_BACKUP };
 })(this);

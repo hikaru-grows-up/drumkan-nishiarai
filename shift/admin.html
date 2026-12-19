@@ -146,6 +146,7 @@ tr.dtl td{background:color-mix(in srgb,var(--navy) 5%,transparent);padding:14px}
       <button class="btn pri" id="pdf" style="min-height:48px;font-size:16px">シフトをPDFにする</button>
       <a class="btn" href="sales.html">売上の閲覧</a>
       <a class="btn" href="submit.html">自分のシフトを提出する</a>
+      <a class="btn" href="../index.html">管理メニューへ</a>
     </div>
     <p class="hint" id="pdf-name"></p>
     <p class="hint">試作では、ブラウザの印刷画面から「PDFに保存」を選びます。本番では、ボタンを押すとGoogleドライブの決まったフォルダに、決まった名前で自動保存されます(ファイル名と保存先は選べません)。</p>
@@ -163,7 +164,7 @@ tr.dtl td{background:color-mix(in srgb,var(--navy) 5%,transparent);padding:14px}
   var D=ShiftData, $=function(i){return document.getElementById(i)};
   D.ids=Auth.ids; // 画面のID('2')と名簿のID('S002')の変換(暫定)
   $('who').textContent=S.name+'(管理者)';
-  $('logout').onclick=function(){Auth.logout();location.href='index.html'};
+  $('logout').onclick=function(){Auth.logout();location.href=Auth.urls.login};
   var p0=D.defaultPeriod(); $('ym').value=p0.ym; $('half').value=p0.half;
   // スタッフ一覧はサーバー(名簿)から来る。読み込み後に applyStaff で入れ直す。
   var staff=[], everyone=[];

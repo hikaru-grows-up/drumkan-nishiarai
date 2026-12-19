@@ -27,7 +27,7 @@
   <div class="card">
     <div class="msg err" id="err" role="alert" hidden></div>
     <button class="btn pri" id="send">この内容で提出する</button>
-    <a class="btn" id="to-admin" href="admin.html" hidden>シフト管理(店長用)へ</a>
+    <a class="btn" id="to-admin" hidden>管理メニューへ</a>
   </div>
 </main>
 <div class="msg ok" id="toast" role="status" style="position:fixed;left:16px;right:16px;bottom:16px;max-width:488px;margin:0 auto" hidden></div>
@@ -40,8 +40,8 @@
   var S=Auth.guard('user'); if(!S)return;
   var D=ShiftData, $=function(i){return document.getElementById(i)}, sel={}; // sel[日]=[{s,e}] ※入力途中はnullを含む
   $('who').textContent=S.name+' さん';
-  if(S.role==='admin')$('to-admin').hidden=false;
-  $('logout').onclick=function(){Auth.logout();location.href='index.html'};
+  if(S.role==='admin'){$('to-admin').href=Auth.urls.top;$('to-admin').hidden=false}
+  $('logout').onclick=function(){Auth.logout();location.href=Auth.urls.login};
   var p0=D.defaultPeriod(); $('ym').value=p0.ym; $('half').value=p0.half;
 
   var seq=0;

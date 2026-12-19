@@ -60,6 +60,10 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
 .hint{font-size:12px;color:var(--muted);margin:0}
 .toast{position:fixed;left:16px;right:16px;bottom:max(16px,env(safe-area-inset-bottom));max-width:448px;margin:0 auto;background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 14px}
 .toast[hidden]{display:none}
+[inert]{opacity:.4}
+.need{background:#fbf0d2;color:#9a6a00;border-radius:10px;padding:10px 12px;font-weight:700;font-size:14px;margin-top:10px}
+@media (prefers-color-scheme:dark){.need{background:#37290c;color:#e6b84a}}
+.need[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -72,8 +76,9 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
   <section class="card" aria-label="基本情報">
     <div class="two">
       <label class="f">営業日(朝6時切替)<input class="in" type="date" id="date"></label>
-      <label class="f">集計担当<select class="sel" id="tantou"></select></label>
+      <label class="f">集計担当(必須)<select class="sel" id="tantou" required></select></label>
     </div>
+    <div class="need" id="need" role="alert" hidden>集計担当を選んでください。選ぶまで、下の入力はできません。</div>
   </section>
 
   <section class="card" aria-labelledby="t-ds">
@@ -172,7 +177,15 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
       rows+='<tr><td>'+esc(p.name)+'</td><td>'+yen(t.d)+'</td><td>'+yen(t.s)+'</td><td>'+yen(t.ch)+'</td><td><b>'+yen(sum)+'</b></td></tr>'});
     $('sum').innerHTML=rows?'<table class="sum"><thead><tr><th>名前</th><th>D</th><th>S</th><th>シャンパン</th><th>合計</th></tr></thead><tbody>'+rows+'</tbody><tfoot><tr><td colspan="4">合計</td><td>'+yen(all)+'</td></tr></tfoot></table>':'<p class="hint">入力するとここに出ます。</p>';
   }
-  function render(){renderTop();renderDS();renderChamp();renderSum()}
+  // 集計担当が未選択のあいだは、入力欄を操作できないようにする(誰が入れたか分からないデータを作らない)
+  function lock(){
+    var off=!S.tantou;
+    $('need').hidden=!off;
+    Array.prototype.forEach.call(document.querySelectorAll('section[aria-labelledby="t-ds"],section[aria-labelledby="t-ch"],section[aria-labelledby="t-sum"]'),function(el){
+      if(off)el.setAttribute('inert','');else el.removeAttribute('inert');
+    });
+  }
+  function render(){renderTop();renderDS();renderChamp();renderSum();lock()}
   function change(){save();renderDS();renderSum()}
   function findC(id){for(var i=0;i<S.champ.length;i++)if(S.champ[i].id===+id)return S.champ[i]}
   function newC(src){return {id:seq++,brand:src?src.brand:'0',name:src?src.name:'',price:src?src.price:'',members:src?src.members.slice():[]}}
@@ -198,7 +211,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
       var r=t.closest('.champ').querySelector('.res');var n=c.members.length,p=champPrice(c);
       r.className=(n&&p>0)?'res':'res none';r.textContent=n===0?'担当者を選んでください':(p<=0?'金額を入れてください':n+'人 ・ '+C.rateLabel(n)+' ・ 1人あたり '+yen(C.champagnePerPerson(p,n)));renderSum()}
   });
-  $('tantou').addEventListener('change',function(){S.tantou=this.value;save()});
+  $('tantou').addEventListener('change',function(){S.tantou=this.value;save();lock()});
   $('date').addEventListener('change',function(){if(!this.value)return;S.date=this.value;loadDay();render()});
   $('ds-all').addEventListener('click',function(){S.showAll=!S.showAll;renderDS();renderChamp()});
   $('ch-add').addEventListener('click',function(){S.champ.push(newC());save();renderChamp();renderSum()});

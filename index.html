@@ -3,32 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ドラム缶 西新井店 管理</title>
+<title>ドラム缶 西新井店 管理メニュー</title>
+<link rel="stylesheet" href="shift/style.css">
 <style>
-:root{--bg:#f1f4f6;--card:#fff;--ink:#14202b;--muted:#5f6c77;--line:#d8dfe4;--navy:#1f3a5f;--font:"Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",system-ui,sans-serif}
-@media (prefers-color-scheme:dark){:root{--bg:#0f171e;--card:#17222b;--ink:#e8eef2;--muted:#9aa8b3;--line:#2a3844;--navy:#8db0dc;color-scheme:dark}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);line-height:1.5}
-.wrap{max-width:480px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px 32px;display:flex;flex-direction:column;gap:12px}
-.head{background:var(--navy);color:#fff;border-radius:16px;padding:18px 20px}
-@media (prefers-color-scheme:dark){.head{background:#223246;color:#e8eef2}}
-.head small{opacity:.8;font-size:13px}.head h1{margin:2px 0 0;font-size:22px}
 a.tile{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:72px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 18px;color:inherit;text-decoration:none;font-size:20px;font-weight:700}
 a.tile small{display:block;font-size:12px;font-weight:400;color:var(--muted)}
 a.tile.off{opacity:.5;pointer-events:none}
-a.tile:focus-visible{outline:3px solid var(--navy);outline-offset:2px}
 .tag{font-size:12px;font-weight:700;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 10px;white-space:nowrap}
-.note{font-size:12px;color:var(--muted)}
 </style>
 </head>
 <body>
 <main class="wrap">
-  <header class="head"><small>ドラム缶　西新井店</small><h1>管理メニュー(試作)</h1></header>
-  <a class="tile" href="attendance.html"><span>出退勤<small>打刻・今日の記録</small></span><span class="tag">試作あり</span></a>
-  <a class="tile off" href="#" aria-disabled="true"><span>売上報告<small>昼・夜の売上</small></span><span class="tag">準備中</span></a>
-  <a class="tile" href="drink.html"><span>ドリンク集計<small>スタッフドリンク・シャンパン</small></span><span class="tag">試作あり</span></a>
-  <p class="note">店舗タブレット専用のメニューです。シフトの提出と管理は、別の入口(shift フォルダ)です。</p>
-  <p class="note">試作です。データはこの端末のブラウザ内だけに保存されます。ログイン機能はまだありません。</p>
+  <header class="head">
+    <div><small>ドラム缶　西新井店</small><h1>管理メニュー</h1></div>
+    <div class="who"><div id="who"></div><button class="btn sm" id="logout" type="button">ログアウト</button></div>
+  </header>
+  <a class="tile" href="shift/admin.html"><span>シフト管理<small>確認・調整・了承・PDF</small></span></a>
+  <a class="tile" href="shift/sales.html"><span>売上の閲覧<small>1ヶ月〜5年</small></span></a>
+  <a class="tile" href="shift/submit.html"><span>自分のシフトを提出<small>希望の提出・再提出</small></span></a>
+  <a class="tile" href="tablet.html"><span>店舗タブレット画面<small>出退勤・ドリンク集計</small></span><span class="tag">試作</span></a>
+  <a class="tile off" href="#" aria-disabled="true"><span>給与計算<small>出退勤から計算</small></span><span class="tag">準備中</span></a>
 </main>
+<script src="shift/config.js"></script>
+<script src="shift/auth.js"></script>
+<script>
+(function(){
+  var S=Auth.guard('admin'); if(!S)return;
+  document.getElementById('who').textContent=S.name+'(管理者)';
+  document.getElementById('logout').onclick=function(){Auth.logout();location.href=Auth.urls.login};
+})();
+</script>
 </body>
 </html>
