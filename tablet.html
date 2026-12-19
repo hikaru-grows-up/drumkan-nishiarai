@@ -23,12 +23,20 @@ a.tile:focus-visible{outline:3px solid var(--navy);outline-offset:2px}
 </head>
 <body>
 <main class="wrap">
-  <header class="head"><small>ドラム缶　西新井店</small><h1>店舗タブレット(試作)</h1></header>
-  <a class="tile" href="attendance.html"><span>出退勤<small>打刻・今日の記録</small></span><span class="tag">試作あり</span></a>
+  <header class="head"><small>ドラム缶　西新井店</small><h1>店舗タブレット</h1></header>
+  <a class="tile" href="attendance.html"><span>出退勤<small>打刻・今日の記録</small></span></a>
   <a class="tile off" href="#" aria-disabled="true"><span>売上報告<small>昼・夜の売上</small></span><span class="tag">準備中</span></a>
   <a class="tile" href="drink.html"><span>ドリンク集計<small>スタッフドリンク・シャンパン</small></span><span class="tag">試作あり</span></a>
   <p class="note">店舗タブレット専用のメニューです。シフトの提出と管理は、ログイン画面(shift フォルダ)から入ります。</p>
-  <p class="note">試作です。データはこの端末のブラウザ内だけに保存されます。ログイン機能はまだありません。</p>
+  <button id="logout" type="button" style="font:inherit;font-size:14px;min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--muted);cursor:pointer">ログアウト</button>
 </main>
+<script src="shift/config.js"></script>
+<script src="shift/auth.js"></script>
+<script>
+(function(){
+  var S=Auth.guard('tablet'); if(!S)return;
+  document.getElementById('logout').onclick=function(){Auth.logout();location.href=Auth.urls.login};
+})();
+</script>
 </body>
 </html>

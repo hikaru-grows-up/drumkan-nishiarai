@@ -66,6 +66,8 @@
     if (!s) { location.replace(URLS.login); return null; }
     // 管理者ページを権限のない人が開いたら、その人の入口(シフト提出)へ戻す
     if (role === 'admin' && s.role !== 'admin') { location.replace(home(s.role)); return null; }
+    // 店舗タブレットの画面は、タブレットと管理者だけ
+    if (role === 'tablet' && s.role === 'user') { location.replace(home(s.role)); return null; }
     // シフト提出は店舗タブレットでは使えない
     if (role === 'user' && s.role === 'tablet') { location.replace(home(s.role)); return null; }
     call('auth.me', {}, s.token).then(function (r) {
