@@ -68,6 +68,7 @@ table.sales td small{display:block;color:var(--muted);font-size:12px}
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn pri" id="pdf" type="button" disabled>この画面をPDFにする</button>
       <a class="btn" href="admin.html">シフト管理へ</a>
+      <a class="btn" href="../index.html">管理メニューへ</a>
     </div>
     <div class="msg err" id="err" role="alert" hidden></div>
     <p class="hint" id="loading" aria-live="polite"></p>
@@ -104,7 +105,7 @@ table.sales td small{display:block;color:var(--muted);font-size:12px}
   var $=function(i){return document.getElementById(i)}, seq=0, span=1, view=null;
   var LABEL={1:'1ヶ月',3:'3ヶ月',6:'半年',12:'1年',36:'3年',60:'5年'};
   $('who').textContent=S.name+'(管理者)';
-  $('logout').onclick=function(){Auth.logout();location.href='index.html'};
+  $('logout').onclick=function(){Auth.logout();location.href=Auth.urls.login};
   function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
   function yen(n){return n==null?'―':Number(n).toLocaleString('ja-JP')}
   function pad(n){return n<10?'0'+n:''+n}

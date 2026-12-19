@@ -3,23 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>ドラム缶 シフト ログイン</title>
+<title>ドラム缶 ログイン</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <main class="wrap">
-  <header class="head"><div><small>ドラム缶　西新井店</small><h1>シフト ログイン</h1></div></header>
+  <header class="head"><div><small>ドラム缶　西新井店</small><h1>ログイン</h1></div></header>
 
   <form class="card" id="form" autocomplete="off">
-    <div class="seg" role="group" aria-label="ログインの種類">
-      <button type="button" id="m-user" aria-pressed="true">ユーザー</button>
-      <button type="button" id="m-admin" aria-pressed="false">管理者</button>
-    </div>
     <label class="f">Gmail<input class="in" id="uid" type="email" inputmode="email" autocomplete="username" autocapitalize="none"></label>
     <label class="f">パスワード<input class="in" id="pin" type="password" autocomplete="current-password"></label>
     <div class="msg err" id="err" role="alert" hidden></div>
     <button class="btn pri" type="submit">ログイン</button>
-    <p class="hint" id="mode-hint">自分のシフトを提出します。</p>
+    <p class="hint">管理者は管理メニューへ、スタッフはシフト提出へ進みます。</p>
   </form>
 
 </main>
@@ -27,24 +23,15 @@
 <script src="auth.js"></script>
 <script>
 (function(){
-  var mode='user', $=function(i){return document.getElementById(i)};
-  if(Auth.session()){var s=Auth.session();location.replace(s.role==='admin'?'admin.html':'submit.html');return}
-  function setMode(m){
-    mode=m;
-    $('m-user').setAttribute('aria-pressed',m==='user');
-    $('m-admin').setAttribute('aria-pressed',m==='admin');
-    $('mode-hint').textContent=m==='admin'?'シフト管理(店長用)に入ります。管理者の権限がある人だけ入れます。':'自分のシフトを提出します。';
-    $('err').hidden=true;
-  }
-  $('m-user').onclick=function(){setMode('user')};
-  $('m-admin').onclick=function(){setMode('admin')};
+  var $=function(i){return document.getElementById(i)};
+  if(Auth.session()){location.replace(Auth.home(Auth.session().role));return}
   $('form').onsubmit=function(e){
     e.preventDefault();
     var btn=e.target.querySelector('button[type=submit]');btn.disabled=true;btn.textContent='確認中…';
-    Auth.login($('uid').value.trim(),$('pin').value,mode).then(function(r){
+    Auth.login($('uid').value.trim(),$('pin').value).then(function(r){
       btn.disabled=false;btn.textContent='ログイン';
       if(!r.ok){$('err').textContent=r.msg;$('err').hidden=false;$('pin').value='';return}
-      location.href=r.session.role==='admin'?'admin.html':'submit.html';
+      location.href=Auth.home(r.session.role);
     });
   };
 })();
