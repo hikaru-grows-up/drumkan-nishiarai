@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ドラム缶 シフト提出</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="wrap">
+  <header class="head">
+    <div><small>ドラム缶　西新井店</small><h1>シフト提出</h1></div>
+    <div class="who"><span id="who"></span><br><button class="btn sm" id="logout">ログアウト</button></div>
+  </header>
+
+  <section class="card">
+    <div class="two">
+      <label class="f">対象月<input class="in" type="month" id="ym"></label>
+      <label class="f">期間<select class="sel" id="half"><option value="1">前半(1〜15日)</option><option value="2">後半(16日〜末)</option></select></label>
+    </div>
+    <div class="msg ok" id="status" hidden></div>
+    <p class="hint">出られる日に、開始と終了の時刻を書きます。「18」「21:30」「25」(=翌1時)のように自由に書けます。下のボタンで、よくある時間帯をかんたんに入れることもできます。何も入れない日は「出られない」として扱います。再提出すると、最新の内容だけが有効になります。</p>
+  </section>
+
+  <section class="card" id="days" aria-label="日ごとの希望"></section>
+
+  <div class="card">
+    <div class="msg err" id="err" role="alert" hidden></div>
+    <button class="btn pri" id="send">この内容で提出する</button>
+    <a class="btn" id="to-admin" href="admin.html" hidden>シフト管理(店長用)へ</a>
+  </div>
+</main>
+<div class="msg ok" id="toast" role="status" style="position:fixed;left:16px;right:16px;bottom:16px;max-width:488px;margin:0 auto" hidden></div>
+
+<script src="config.js"></script>
+<script src="auth.js"></script>
+<script src="shiftdata.js"></script>
+<script>
+(function(){
+  var S=Auth.guard('user'); if(!S)return;
+  var D=ShiftData, $=function(i){return document.getElementById(i)}, sel={}; // sel[日]=[{s,e}] ※入力途中はnullを含む
+  $('who').textContent=S.name+' さん';
+  if(S.role==='admin')$('to-admin').hidden=false;
+  $('logout').onclick=function(){Auth.logout();location.href='index.html'};
+  var p0=D.defaultPeriod(); $('ym').value=p0.ym; $('half').value=p0.half;
+
+  var seq=0;
+  function loadSel(){
+    var ym=$('ym').value, half=$('half').value, st=$('status'), my=++seq;
+    $('err').hidden=true; sel={}; st.hidden=true;
+    if(!ym){render();return}
+    $('days').innerHTML='<p class="hint">読み込み中…</p>'; $('send').disabled=true; // 読み込み前に送ると、空の内容で上書きしてしまうため
+    Auth.call('shift.mine',{ym:ym,half:half},S.token).then(function(r){
+      if(my!==seq)return;                 // 期間を切り替えた後に返ってきた古い返事は捨てる
+      if(Auth.expired(r))return;
+      if(!r.ok){var e=$('err');e.textContent=(r.message||'読み込めませんでした。')+' 期間を選び直すと、読み込み直します。';e.hidden=false;$('days').innerHTML='';return}
+      $('send').disabled=false;
+      var rec=r.data;
+      sel=rec?JSON.parse(JSON.stringify(rec.days)):{};
+      if(rec){var d=new Date(rec.at);st.hidden=false;st.textContent='提出済み('+(d.getMonth()+1)+'/'+d.getDate()+' '+D.pad(d.getHours())+':'+D.pad(d.getMinutes())+')。変更して再提出できます。'}
+      render();
+    });
+  }
+  function rangeRow(d,i,r){
+    return '<div class="rng"><input class="tin" data-d="'+d+'" data-i="'+i+'" data-k="s" inputmode="text" aria-label="'+d+'日 開始時刻" placeholder="開始" value="'+(r.s==null?'':D.fmt(r.s))+'">'+
+      '<span>〜</span><input class="tin" data-d="'+d+'" data-i="'+i+'" data-k="e" inputmode="text" aria-label="'+d+'日 終了時刻" placeholder="終了" value="'+(r.e==null?'':D.fmt(r.e))+'">'+
+      '<button type="button" class="rm" data-a="rm" data-d="'+d+'" data-i="'+i+'" aria-label="この時間帯を消す">×</button></div>';
+  }
+  function dayHtml(ym,d){
+    var w=D.wd(ym,d), cls=w==='土'?'sat':(w==='日'?'sun':''), rs=sel[d]||[];
+    return '<div class="day" id="day-'+d+'"><b class="'+cls+'">'+(+ym.slice(5,7))+'/'+d+'('+w+')</b>'+
+      rs.map(function(r,i){return rangeRow(d,i,r)}).join('')+
+      '<div class="chips">'+D.PRESETS.map(function(p,j){return '<button type="button" class="chip" data-a="preset" data-d="'+d+'" data-j="'+j+'" style="min-height:38px;font-size:13px">'+D.fmtRange(p.s,p.e)+'</button>'}).join('')+
+      '<button type="button" class="chip" data-a="add" data-d="'+d+'" style="min-height:38px;font-size:13px">＋自由に追加</button></div></div>';
+  }
+  function render(){
+    var ym=$('ym').value; if(!ym){$('days').innerHTML='';return}
+    var pr=D.period(ym,$('half').value), h='';
+    for(var d=pr.from;d<=pr.to;d++)h+=dayHtml(ym,d);
+    $('days').innerHTML=h;
+  }
+  function renderDay(d){$('day-'+d).outerHTML=dayHtml($('ym').value,d)}
+
+  $('days').addEventListener('click',function(e){
+    var b=e.target.closest('button[data-a]'); if(!b)return;
+    var d=b.dataset.d, a=b.dataset.a; sel[d]=sel[d]||[];
+    if(a==='preset'){var p=D.PRESETS[+b.dataset.j];
+      if(!sel[d].some(function(r){return r.s===p.s&&r.e===p.e}))sel[d].push({s:p.s,e:p.e}); }
+    if(a==='add')sel[d].push({s:null,e:null});
+    if(a==='rm'){sel[d].splice(+b.dataset.i,1);if(!sel[d].length)delete sel[d]}
+    renderDay(d);
+    if(a==='add'){var ins=document.querySelectorAll('#day-'+d+' .tin');if(ins.length)ins[ins.length-2].focus()}
+  });
+  // 入力を確定したら、時刻として読み取って「21:30」の形にそろえる
+  $('days').addEventListener('change',function(e){
+    var t=e.target; if(!t.classList.contains('tin'))return;
+    var d=t.dataset.d,i=+t.dataset.i,k=t.dataset.k,v=D.parseTime(t.value);
+    if(t.value.trim()===''){sel[d][i][k]=null;t.removeAttribute('aria-invalid');return}
+    if(v==null){t.setAttribute('aria-invalid','true');sel[d][i][k]=null;return}
+    sel[d][i][k]=v;t.value=D.fmt(v);t.removeAttribute('aria-invalid');
+  });
+  $('ym').onchange=loadSel; $('half').onchange=loadSel;
+
+  $('send').onclick=function(){
+    var ym=$('ym').value; if(!ym)return;
+    var days={}, n=0, bad=null;
+    Object.keys(sel).forEach(function(d){
+      var ok=[];
+      sel[d].forEach(function(r){
+        if(r.s==null&&r.e==null)return;                       // 空の行は無視
+        if(r.s==null||r.e==null||r.s>=r.e){bad=bad||d;return} // 片方だけ/逆順は不可
+        ok.push({s:r.s,e:r.e});
+      });
+      if(ok.length){days[d]=ok;n++}
+    });
+    var err=$('err');
+    if(bad){err.textContent=(+ym.slice(5,7))+'/'+bad+' の時刻を確認してください(開始と終了を両方入れ、開始は終了より前にします)。';err.hidden=false;
+      var el=$('day-'+bad);if(el&&el.scrollIntoView)el.scrollIntoView({block:'center'});return}
+    err.hidden=true;
+    if(!n&&!confirm('希望日が1日もありません。このまま提出しますか?'))return;
+    var btn=$('send'); btn.disabled=true; btn.textContent='送信中…';
+    Auth.call('shift.submit',{ym:ym,half:$('half').value,days:days},S.token).then(function(r){
+      btn.disabled=false; btn.textContent='この内容で提出する';
+      if(Auth.expired(r))return;
+      if(!r.ok){err.textContent=r.message||'提出できませんでした。もう一度お試しください。';err.hidden=false;return}
+      var t=$('toast');t.textContent='提出しました('+n+'日分)';t.hidden=false;setTimeout(function(){t.hidden=true},2500);
+      loadSel();
+    });
+  };
+  loadSel();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ドラム缶 シフト管理(店長用)</title>
+<link rel="stylesheet" href="style.css">
+<style>
+:root{--amber:#9a6a00;--amber-soft:#fbf0d2;--amber-line:#e0a526}
+@media (prefers-color-scheme:dark){:root{--amber:#e6b84a;--amber-soft:#37290c;--amber-line:#e6b84a}}
+.scroll{overflow-x:auto}
+.who-list{display:flex;flex-wrap:wrap;gap:6px}
+.tag{border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700}
+.tag.done{background:var(--acc-soft);color:var(--acc)}.tag.wait{background:var(--warn-soft);color:var(--warn)}
+.how{background:var(--warn-soft);color:var(--ink);border-radius:12px;padding:10px 14px;font-size:14px}
+.sumrow{display:flex;gap:8px;flex-wrap:wrap}
+.sumrow .pill{font-size:14px;padding:3px 14px}
+
+/* 日ごとの一覧 */
+.days{width:100%;border-collapse:separate;border-spacing:0;min-width:760px}
+.days th{font-size:12px;color:var(--muted);text-align:left;padding:6px 10px;border-bottom:2px solid var(--line);background:var(--card);position:sticky;top:0;z-index:2}
+.days td{padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+.days tr.drow:hover td{background:color-mix(in srgb,var(--navy) 5%,transparent)}
+.days td.dcell{width:112px;white-space:nowrap}
+.daybtn{all:unset;cursor:pointer;display:block;width:100%;padding:4px 0;font-weight:800;font-size:16px;line-height:1.3}
+.daybtn:focus-visible{outline:3px solid var(--navy);outline-offset:2px;border-radius:6px}
+.daybtn small{display:block;font-weight:400;font-size:12px;color:var(--muted)}
+.daybtn .sat{color:#2b6cb0}.daybtn .sun{color:var(--danger)}
+.daybtn .car{display:inline-block;width:1em;color:var(--muted);transition:transform .15s}
+.daybtn[aria-expanded="true"] .car{transform:rotate(90deg)}
+.days td.jcell{width:210px;font-size:13px}
+.pill{display:inline-block;border-radius:999px;padding:1px 10px;font-weight:700;font-size:12px;margin:1px 0}
+.pill.ok{background:var(--acc-soft);color:var(--acc)}
+.pill.ng{background:var(--danger-soft);color:var(--danger)}
+.pill.none{background:var(--line);color:var(--muted)}
+.pill.warn{background:var(--amber-soft);color:var(--amber);box-shadow:inset 0 0 0 1px var(--amber-line)}
+.jnote{font-size:12px;color:var(--muted);margin-top:2px}
+
+/* 時間の横棒 */
+.axis,.tl{position:relative}
+.axis{height:18px}
+.axis span{position:absolute;transform:translateX(-50%);white-space:nowrap;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tl{background:repeating-linear-gradient(90deg,transparent 0,transparent calc(11.111% - 1px),var(--line) calc(11.111% - 1px),var(--line) 11.111%);border-radius:8px;border:1px solid var(--line)}
+.bar{position:absolute;height:24px;border-radius:6px;border:1.5px solid;padding:0 6px;font-size:12px;font-weight:700;line-height:21px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink)}
+.bar.chg{box-shadow:0 0 0 2px var(--amber-line)}
+.bar.add{border-style:dashed;box-shadow:0 0 0 2px var(--amber-line)}
+.mk{display:inline-block;border-radius:4px;padding:0 5px;margin-right:4px;font-size:11px;font-weight:800;background:var(--amber-soft);color:var(--amber);line-height:16px}
+.fx.off{opacity:.55}.fx.off .nm{text-decoration:line-through}
+.fx .wn{font-size:12px;color:var(--muted)}
+.fx{flex-wrap:wrap}
+.fx .btn.sm{min-height:34px;padding:0 10px;font-size:13px}
+.gp{position:absolute;top:0;bottom:0;pointer-events:none;background:repeating-linear-gradient(45deg,rgba(120,120,120,.35) 0 4px,rgba(120,120,120,.08) 4px 8px);border-left:2px dashed #888;border-right:2px dashed #888}
+.ov{position:absolute;top:0;bottom:0;pointer-events:none;background:repeating-linear-gradient(135deg,rgba(196,69,44,.35) 0 4px,rgba(196,69,44,.08) 4px 8px);border-left:2px solid var(--danger);border-right:2px solid var(--danger)}
+.cl{position:absolute;top:0;bottom:0;border-left:2px dashed var(--navy);pointer-events:none}
+.empty-tl{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--muted)}
+.c0{background:hsl(210 75% 52%/.28);border-color:hsl(210 70% 45%)}
+.c1{background:hsl(145 60% 42%/.28);border-color:hsl(145 55% 36%)}
+.c2{background:hsl(275 55% 55%/.28);border-color:hsl(275 50% 48%)}
+.c3{background:hsl(25 85% 52%/.28);border-color:hsl(25 80% 44%)}
+.c4{background:hsl(340 70% 55%/.28);border-color:hsl(340 65% 47%)}
+.c5{background:hsl(185 65% 40%/.28);border-color:hsl(185 60% 34%)}
+.c6{background:hsl(50 80% 48%/.30);border-color:hsl(45 75% 40%)}
+
+/* 開いたときの編集パネル */
+tr.dtl td{background:color-mix(in srgb,var(--navy) 5%,transparent);padding:14px}
+.panel{display:block}
+.panel h3{margin:0 0 8px;font-size:13px;color:var(--muted)}
+.chip.xs{min-height:36px;padding:0 12px;font-size:14px;margin:0 6px 6px 0;border-style:dashed}
+.chip.xs[aria-pressed="true"]{border-style:solid}
+.fx{display:flex;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:nowrap}
+.fx b{min-width:3.6em;font-size:14px}
+.fx .tin{min-height:38px;width:76px;font-size:15px}
+.fx .rm{min-height:38px;width:38px;font-size:16px}
+.add{min-height:36px;border:1px dashed var(--line);border-radius:999px;background:var(--card);font-size:13px;color:var(--muted);padding:0 10px}
+.ovline{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--amber-soft);color:var(--amber);border-radius:10px;padding:8px 12px;font-size:13px;font-weight:700;margin-top:10px}
+.ovline.done{background:var(--acc-soft);color:var(--acc)}
+.rules{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.sp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.sp .tag{background:var(--card);border:1px solid var(--line);font-weight:400}
+.chk{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px}
+.chk input{width:22px;height:22px}
+.print-only{display:none}
+@media (max-width:700px){.rules{grid-template-columns:1fr}.panel{grid-template-columns:1fr}}
+@media print{
+  @page{size:A4 landscape;margin:12mm}
+  body{background:#fff;color:#000}
+  .wrap>*:not(.print-only){display:none!important}
+  .print-only{display:block}
+  .print-only h1{font-size:18px;margin:0 0 8px}
+  .print-only table{width:100%;border-collapse:collapse;font-size:11px}
+  .print-only th,.print-only td{border:1px solid #444;padding:3px 5px;vertical-align:top;text-align:left}
+  .print-only th{background:#eee}
+  .print-only .ng{font-weight:700}
+}
+</style>
+</head>
+<body>
+<main class="wrap wide">
+  <header class="head">
+    <div><small>ドラム缶　西新井店</small><h1>シフト管理(店長用)</h1></div>
+    <div class="who"><span id="who"></span><br><button class="btn sm" id="logout">ログアウト</button></div>
+  </header>
+
+  <section class="card">
+    <div class="two">
+      <label class="f">対象月<input class="in" type="month" id="ym"></label>
+      <label class="f">期間<select class="sel" id="half"><option value="1">前半(1〜15日)</option><option value="2">後半(16日〜末)</option></select></label>
+    </div>
+    <div>
+      <div class="hint" style="margin-bottom:6px">提出状況</div>
+      <div class="who-list" id="status"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>シフト</h2>
+    <div class="sumrow" id="sum" aria-live="polite"></div>
+    <div class="how"><b>使い方:</b> スタッフの希望は、そのままシフトに載ります。日付をタップすると編集パネルが開き、時刻の書き換え(「18」「21:30」「25」のように自由に)、外す、人の追加ができます。直すたびに判定がその場で変わります。<b>希望どおりでないもの</b>には印が付きます: <span class="mk">変更</span>=管理者が時刻を変えた <span class="mk">追加</span>=希望にない人を追加 <span class="mk">自動</span>=昼に誰もいない日に自動で入った <span class="mk">外した</span>=希望から外した。スタッフが再提出すると、その人の分は新しい希望に置き換わります。時間が重なる所は赤いしま模様、誰もいない時間は灰色のしま模様で、「要確認」になります。問題なければ「了承する」を押します。</div>
+    <div class="msg err" id="err" role="alert" hidden></div>
+    <p class="hint" id="saved" aria-live="polite" style="min-height:1.4em"></p>
+    <div class="scroll"><table class="days" id="tbl"></table></div>
+    <p class="hint">判定: <b>NG</b>=昼の担当がいない/昼(18時前)に2人以上いる/閉店時刻ちょうどに終わる人がいない(了承では消えません。直します)。<b>要確認</b>=夜などで時間が重なっている、または誰もいない時間がある(了承すると解除)。それ以外は<b>OK</b>。</p>
+  </section>
+
+  <section class="card">
+    <h2>判定のルール設定</h2>
+    <div class="rules">
+      <label class="f">通常の閉店時刻<input class="in" id="r-normal"></label>
+      <label class="f">金・土の閉店時刻<input class="in" id="r-fs"></label>
+      <label class="f">昼の担当=この時刻より前に開始<input class="in" id="r-lunch"></label>
+    </div>
+    <label class="chk"><input type="checkbox" id="r-overlap"> 時間が重なる日を「要確認」にする(ワンオペ前提)</label>
+    <label class="chk"><input type="checkbox" id="r-gap"> 誰もいない空き時間がある日も「要確認」にする</label>
+    <div class="rules"><label class="f">開店時刻(空き時間の判定の始まり)<input class="in" id="r-open"></label></div>
+    <div>
+      <div class="hint" style="margin-bottom:6px">特別な日(祝日・祝前日など)の閉店時刻</div>
+      <div class="sp" id="sp-list"></div>
+      <div class="sp" style="margin-top:8px"><input class="in" type="date" id="sp-date" style="width:170px"><input class="in" id="sp-time" placeholder="例 27" style="width:100px"><button class="btn sm" id="sp-add">追加</button></div>
+    </div>
+    <p class="hint">祝日の扱いはあとで確認してから、ここで日付を入れて調整できます。</p>
+  </section>
+
+  <section class="card">
+    <h2>PDF出力・メニュー</h2>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn pri" id="pdf" style="min-height:48px;font-size:16px">シフトをPDFにする</button>
+      <a class="btn" href="sales.html">売上の閲覧</a>
+      <a class="btn" href="submit.html">自分のシフトを提出する</a>
+    </div>
+    <p class="hint" id="pdf-name"></p>
+    <p class="hint">試作では、ブラウザの印刷画面から「PDFに保存」を選びます。本番では、ボタンを押すとGoogleドライブの決まったフォルダに、決まった名前で自動保存されます(ファイル名と保存先は選べません)。</p>
+  </section>
+
+  <div class="print-only" id="print"></div>
+</main>
+
+<script src="config.js"></script>
+<script src="auth.js"></script>
+<script src="shiftdata.js"></script>
+<script>
+(function(){
+  var S=Auth.guard('admin'); if(!S)return;
+  var D=ShiftData, $=function(i){return document.getElementById(i)};
+  D.ids=Auth.ids; // 画面のID('2')と名簿のID('S002')の変換(暫定)
+  $('who').textContent=S.name+'(管理者)';
+  $('logout').onclick=function(){Auth.logout();location.href='index.html'};
+  var p0=D.defaultPeriod(); $('ym').value=p0.ym; $('half').value=p0.half;
+  // スタッフ一覧はサーバー(名簿)から来る。読み込み後に applyStaff で入れ直す。
+  var staff=[], everyone=[];
+  function applyStaff(){staff=Auth.USERS.filter(function(u){return u.active!==false&&!u.noSubmit});everyone=Auth.USERS}
+  applyStaff();
+  function nm(id){for(var i=0;i<everyone.length;i++)if(everyone[i].id===id)return everyone[i].name;return id}
+  function ci(id){for(var i=0;i<everyone.length;i++)if(everyone[i].id===id)return i%7;return 0}
+  function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function showErr(m){var e=$('err');e.textContent=m||'';e.hidden=!m}
+
+  var AX0=600, AX1=1680, SPAN=AX1-AX0; // 横棒の範囲 10:00〜28:00
+  function pct(m){return (Math.min(Math.max(m,AX0),AX1)-AX0)/SPAN*100}
+
+  var sub={}, st0={days:{},synced:{}}, fix={}, ack={}, rules=D.getRules(), open={};
+  var seq=0, loaded=false, cur={ym:'',half:''}, saving=false, again=false, idle=[];
+  function setSaved(t){$('saved').textContent=t||''}
+  function clock(){var d=new Date();return D.pad(d.getHours())+':'+D.pad(d.getMinutes())}
+  // 保存中は、期間の切り替えなどを待たせる(保存前に読み直すと、直した内容が消えるため)
+  function whenIdle(fn){if(saving)idle.push(fn);else fn()}
+  function flushIdle(){var l=idle;idle=[];l.forEach(function(f){f()})}
+  // サーバーから読み直す。読めなかったときは loaded=false にして、空の内容で上書き保存しないようにする。
+  function reload(done){
+    var ym=$('ym').value,half=$('half').value,my=++seq; open={}; loaded=false;
+    if(!ym){sub={};st0={days:{},synced:{}};fix=st0.days;ack={};done();return}
+    setSaved('読み込み中…');
+    Auth.call('shift.load',{ym:ym,half:half},S.token).then(function(r){
+      if(my!==seq)return;               // 期間を切り替えた後に返ってきた古い返事は捨てる
+      if(Auth.expired(r))return;
+      if(!r.ok){setSaved('');sub={};st0={days:{},synced:{}};fix=st0.days;ack={};showErr((r.message||'読み込めませんでした。')+' 期間を選び直すと、読み込み直します。');done();return}
+      Auth.setStaff(r.data.staff,r.data.lunchBackup); applyStaff();
+      D.importPeriod(ym,half,r.data); rules=D.getRules();
+      sub=D.list(ym,half);st0=D.getShift(ym,half,Auth.LUNCH_BACKUP);fix=st0.days;ack=D.getAck(ym,half);
+      cur={ym:ym,half:half}; loaded=true; setSaved(''); done();
+    });
+  }
+  function save(){
+    if(!loaded){showErr('読み込めていないため保存できません。期間を選び直してください。');return}
+    if(saving){again=true;return}
+    saving=true; setSaved('保存中…');
+    var p=D.exportPeriod(cur.ym,cur.half);
+    Auth.call('shift.save',{ym:cur.ym,half:cur.half,shift:p.shift,ack:p.ack},S.token).then(function(r){
+      saving=false;
+      if(Auth.expired(r))return;
+      if(!r.ok){setSaved('');showErr('保存できませんでした: '+(r.message||'')+' もう一度操作すると、あらためて保存します。');flushIdle();return}
+      if(again){again=false;save();return}
+      setSaved('保存しました('+clock()+')'); flushIdle();
+    });
+  }
+  function persist(){save()}
+  function persistAck(){save()}
+  function saveRulesRemote(){
+    Auth.call('rules.save',{rules:rules},S.token).then(function(r){
+      if(Auth.expired(r))return;
+      if(!r.ok)showErr('ルールを保存できませんでした: '+(r.message||''));
+    });
+  }
+  function entries(d){return D.active(fix[d])}
+
+  // その日の状態: ng=NG / warn=要確認 / ok=OK
+  function state(d,close){
+    var fx=entries(d), j=D.judge(fx,close,rules), acked=ack[d]&&ack[d]===D.signature(fx);
+    var chk=j.overlaps.length||j.gaps.length;
+    var st=j.bad.length?'ng':((chk&&!acked)?'warn':'ok');
+    return {j:j,st:st,acked:!!(chk&&acked)};
+  }
+  function ovText(o){return esc(nm(o.a))+'×'+esc(nm(o.b))+' '+D.fmtRange(o.s,o.e)}
+  function gapText(g){return '誰もいない '+D.fmtRange(g.s,g.e)}
+  function chkText(j){return j.overlaps.map(ovText).concat(j.gaps.map(gapText))}
+
+  function axisHtml(){var h='';for(var m=AX0;m<=AX1;m+=120)h+='<span style="left:'+pct(m)+'%">'+(m/60)+'</span>';return '<div class="axis">'+h+'</div>'}
+  var MK={chg:'変更',add:'追加',off:'外した',auto:'自動'};
+  function timelineHtml(d,close,fx){
+    var bars=D.active(fx).map(function(x){return {id:x.id,s:x.s,e:x.e,k:D.entryStatus(x)}});
+    var order=bars.slice().sort(function(a,b){return a.s-b.s||a.e-b.e}), lanes=[], placed=[];
+    order.forEach(function(b){
+      var k=0; while(k<lanes.length&&lanes[k]>b.s)k++;
+      lanes[k]=b.e; placed.push({b:b,lane:k});
+    });
+    var n=Math.max(1,lanes.length), H=n*28+6, h='';
+    placed.forEach(function(p){
+      var b=p.b, l=pct(b.s), w=Math.max(1.5,pct(b.e)-l), t=D.fmtRange(b.s,b.e), mk=MK[b.k]?'<span class="mk">'+MK[b.k]+'</span>':'';
+      h+='<div class="bar c'+ci(b.id)+(b.k==='chg'?' chg':'')+(b.k==='add'?' add':'')+'" style="left:'+l+'%;width:'+w+'%;top:'+(p.lane*28+3)+'px" title="'+esc(nm(b.id))+' '+t+(MK[b.k]?'('+MK[b.k]+')':'')+'">'+mk+esc(nm(b.id))+' '+t+'</div>';
+    });
+    var j=D.judge(D.active(fx),close,rules);
+    j.overlaps.concat(j.lunchOver).forEach(function(o){h+='<div class="ov" style="left:'+pct(o.s)+'%;width:'+(pct(o.e)-pct(o.s))+'%" title="重なり"></div>'});
+    j.gaps.forEach(function(g){h+='<div class="gp" style="left:'+pct(g.s)+'%;width:'+(pct(g.e)-pct(g.s))+'%" title="空き時間"></div>'});
+    h+='<div class="cl" style="left:'+pct(close)+'%" title="閉店 '+D.fmt(close)+'"></div>';
+    if(!bars.length)h+='<div class="empty-tl">シフトなし</div>';
+    return '<div class="tl" style="height:'+H+'px">'+h+'</div>';
+  }
+  function judgeHtml(d,s){
+    var j=s.j, h='';
+    if(s.st==='ng')h+=j.bad.map(function(b){return '<span class="pill ng">NG '+b+'</span>'}).join('<br>')+j.lunchOver.map(function(o){return '<div class="jnote">'+ovText(o)+'</div>'}).join('');
+    if((j.overlaps.length||j.gaps.length)&&!s.acked)h+=(h?'<br>':'')+'<span class="pill warn">要確認 '+(j.overlaps.length?'時間が重なっています':'')+(j.overlaps.length&&j.gaps.length?'/':'')+(j.gaps.length?'空き時間があります':'')+'</span>'+chkText(j).map(function(t){return '<div class="jnote">'+t+'</div>'}).join('');
+    if(s.st==='ok')h='<span class="pill ok">OK'+(s.acked?'(了承済)':'')+'</span>';
+    return h;
+  }
+  function panelHtml(d,ym){
+    var fx=fix[d]||[], k0=D.entryStatus;
+    var fxh=fx.map(function(x,k){
+      var kd=k0(x), off=kd==='off', note=x.auto?'自動 '+D.fmtRange(x.ws,x.we):(x.ws!=null?'希望 '+D.fmtRange(x.ws,x.we):'希望なし(管理者が追加)');
+      return '<div class="fx'+(off?' off':'')+'"><b class="nm">'+esc(nm(x.id))+'</b>'+
+        '<input class="tin" data-a="t" data-d="'+d+'" data-k="'+k+'" data-f="s" value="'+D.fmt(x.s)+'"'+(off?' disabled':'')+' aria-label="'+esc(nm(x.id))+' 開始"><span>〜</span>'+
+        '<input class="tin" data-a="t" data-d="'+d+'" data-k="'+k+'" data-f="e" value="'+D.fmt(x.e)+'"'+(off?' disabled':'')+' aria-label="'+esc(nm(x.id))+' 終了">'+
+        (MK[kd]?'<span class="mk">'+MK[kd]+'</span>':'')+
+        (kd==='chg'||kd==='off'?'<span class="wn">'+note+'</span><button type="button" class="btn sm" data-a="reset" data-d="'+d+'" data-k="'+k+'">'+(x.auto?'自動に戻す':'希望に戻す')+'</button>':(kd==='add'||kd==='auto'?'<span class="wn">'+note+'</span>':''))+
+        (off?'':'<button type="button" class="rm" data-a="del" data-d="'+d+'" data-k="'+k+'" aria-label="シフトから外す">×</button>')+'</div>';
+    }).join('')||'<p class="hint">この日のシフトはありません。下の「追加」から入れます。</p>';
+    var add='<select class="add" data-a="addsel" data-d="'+d+'" aria-label="追加"><option value="">＋人を追加</option>'+everyone.filter(function(u){return u.active!==false}).map(function(u){return '<option value="'+u.id+'">'+esc(u.name)+'</option>'}).join('')+'</select>';
+    var s=state(d,D.closeFor(ym,d,rules)), ovl='';
+    if(s.j.overlaps.length||s.j.gaps.length){
+      ovl=s.acked?'<div class="ovline done">要確認を了承済みです。 <button type="button" class="btn sm" data-a="unack" data-d="'+d+'">了承を取り消す</button></div>'
+        :'<div class="ovline">要確認:'+chkText(s.j).join('、')+' <button type="button" class="btn sm" data-a="ack" data-d="'+d+'">了承する</button></div>';
+    }
+    return '<div class="panel"><h3>この日のシフト(時刻は書き換え可)</h3>'+fxh+add+'</div>'+ovl;
+  }
+
+  function render(){
+    var ym=$('ym').value; if(!ym)return;
+    var half=$('half').value, pr=D.period(ym,half), cnt={ok:0,warn:0,ng:0};
+    $('status').innerHTML=staff.map(function(u){var r=sub[u.id];return '<span class="tag '+(r?'done':'wait')+'">'+u.name+(r?' 提出済':' 未提出')+'</span>'}).join('');
+    var h='<thead><tr><th>日</th><th><div class="axis" style="margin-bottom:0">'+(function(){var s='';for(var m=AX0;m<=AX1;m+=120)s+='<span style="left:'+pct(m)+'%">'+(m/60)+'時</span>';return s})()+'</div></th><th>判定</th></tr></thead><tbody>';
+    for(var d=pr.from;d<=pr.to;d++){
+      var w=D.wd(ym,d), cls=w==='土'?'sat':(w==='日'?'sun':''), close=D.closeFor(ym,d,rules), s=state(d,close); cnt[s.st]++;
+      var isOpen=!!open[d];
+      h+='<tr class="drow"><td class="dcell"><button type="button" class="daybtn" data-a="toggle" data-d="'+d+'" aria-expanded="'+isOpen+'"><span class="car">▸</span><span class="'+cls+'">'+(+ym.slice(5,7))+'/'+d+'('+w+')</span><small>閉店 '+D.fmt(close)+'</small></button></td>'+
+        '<td>'+timelineHtml(d,close,entries(d))+'</td><td class="jcell">'+judgeHtml(d,s)+'</td></tr>';
+      if(isOpen)h+='<tr class="dtl"><td colspan="3">'+panelHtml(d,ym)+'</td></tr>';
+    }
+    $('tbl').innerHTML=h+'</tbody>';
+    $('sum').innerHTML='<span class="pill ok">OK '+cnt.ok+'日</span><span class="pill warn">要確認 '+cnt.warn+'日</span><span class="pill ng">NG '+cnt.ng+'日</span>';
+    $('pdf-name').textContent='保存されるファイル名: '+D.pdfName(ym,half)+'.pdf';
+  }
+  function renderRules(){
+    $('r-normal').value=D.fmt(rules.closeNormal);$('r-fs').value=D.fmt(rules.closeFriSat);$('r-lunch').value=D.fmt(rules.lunchBefore);
+    $('r-overlap').checked=rules.overlapWarn!==false;$('r-gap').checked=rules.gapWarn!==false;$('r-open').value=D.fmt(rules.openAt);
+    var ks=Object.keys(rules.special).sort();
+    $('sp-list').innerHTML=ks.length?ks.map(function(k){return '<span class="tag">'+k+' → '+D.fmt(rules.special[k])+' <button type="button" class="rm" style="min-height:28px;width:28px;font-size:14px" data-a="sp-del" data-k="'+k+'" aria-label="'+k+'を削除">×</button></span>'}).join(''):'<span class="hint">なし</span>';
+  }
+
+  $('tbl').addEventListener('click',function(e){
+    var b=e.target.closest('button[data-a]'); if(!b)return; var a=b.dataset.a,d=b.dataset.d; showErr('');
+    if(a==='toggle'){open[d]=!open[d];render();return}
+    if(a==='del'){var x=fix[d][+b.dataset.k]; if(x.ws==null)fix[d].splice(+b.dataset.k,1); else x.x=true; persist()}
+    if(a==='reset'){var y=fix[d][+b.dataset.k]; y.s=y.ws; y.e=y.we; y.x=false; persist()}
+    if(a==='ack'){ack[d]=D.signature(entries(d));persistAck()}
+    if(a==='unack'){delete ack[d];persistAck()}
+    render();
+  });
+  $('tbl').addEventListener('change',function(e){
+    var t=e.target,a=t.dataset.a,d=t.dataset.d;
+    if(a==='addsel'&&t.value){fix[d]=fix[d]||[];fix[d].push({id:t.value,s:1080,e:1320,x:false});showErr('');persist();render();return}
+    if(a==='t'){
+      var x=fix[d][+t.dataset.k], v=D.parseTime(t.value), f=t.dataset.f, s=f==='s'?v:x.s, en=f==='e'?v:x.e;
+      if(v==null||s>=en){showErr('時刻を確認してください(「18」「21:30」「25」のように書き、開始は終了より前にします)。');render();return}
+      showErr('');x[f]=v;persist();render();
+    }
+  });
+  ['ym','half'].forEach(function(i){$(i).onchange=function(){showErr('');whenIdle(function(){reload(function(){renderRules();render()})})}});
+  // ルール設定
+  function ruleInput(id,key){$(id).onchange=function(){var v=D.parseTime(this.value);if(v==null){showErr('時刻を確認してください。');renderRules();return}showErr('');rules[key]=v;D.saveRules(rules);saveRulesRemote();renderRules();render()}}
+  ruleInput('r-normal','closeNormal');ruleInput('r-fs','closeFriSat');ruleInput('r-lunch','lunchBefore');ruleInput('r-open','openAt');
+  $('r-gap').onchange=function(){rules.gapWarn=this.checked;D.saveRules(rules);saveRulesRemote();render()};
+  $('r-overlap').onchange=function(){rules.overlapWarn=this.checked;D.saveRules(rules);saveRulesRemote();render()};
+  $('sp-add').onclick=function(){var ds=$('sp-date').value,v=D.parseTime($('sp-time').value);if(!ds||v==null){showErr('日付と閉店時刻(例 27)を入れてください。');return}showErr('');rules.special[ds]=v;D.saveRules(rules);saveRulesRemote();$('sp-date').value='';$('sp-time').value='';renderRules();render()};
+  $('sp-list').addEventListener('click',function(e){var b=e.target.closest('button[data-a="sp-del"]');if(!b)return;delete rules.special[b.dataset.k];D.saveRules(rules);saveRulesRemote();renderRules();render()});
+
+  // PDF: シフトの印刷用表を作り、ファイル名(タイトル)を決めて印刷画面を開く
+  $('pdf').onclick=function(){
+    var ym=$('ym').value,half=$('half').value,pr=D.period(ym,half),name=D.pdfName(ym,half);
+    var h='<h1>ドラム缶 西新井店 シフト '+ym.slice(0,4)+'年'+(+ym.slice(5,7))+'月 '+(half==='1'?'前半':'後半')+'</h1><table><thead><tr><th>日</th><th>閉店</th><th>シフト</th><th>判定</th></tr></thead><tbody>';
+    for(var d=pr.from;d<=pr.to;d++){
+      var close=D.closeFor(ym,d,rules), fx=entries(d).slice().sort(function(a,b){return a.s-b.s}), s=state(d,close), t;
+      if(s.st==='ng')t='NG: '+s.j.bad.join('・')+(s.j.lunchOver.length?'('+s.j.lunchOver.map(function(o){return nm(o.a)+'×'+nm(o.b)+' '+D.fmtRange(o.s,o.e)}).join('、')+')':''); else if(s.st==='warn')t='要確認: '+s.j.overlaps.map(function(o){return '重なり '+nm(o.a)+'×'+nm(o.b)+' '+D.fmtRange(o.s,o.e)}).concat(s.j.gaps.map(function(g){return '空き '+D.fmtRange(g.s,g.e)})).join('、'); else t='OK'+(s.acked?'(了承済)':'');
+      h+='<tr><td>'+(+ym.slice(5,7))+'/'+d+'('+D.wd(ym,d)+')</td><td>'+D.fmt(close)+'</td><td>'+fx.map(function(x){return esc(nm(x.id))+' '+D.fmtRange(x.s,x.e)}).join('、 ')+'</td><td class="'+(s.st==='ok'?'':'ng')+'">'+esc(t)+'</td></tr>';
+    }
+    $('print').innerHTML=h+'</tbody></table>';
+    var old=document.title; document.title=name; // 印刷画面の「保存名」の初期値になる
+    window.print();
+    setTimeout(function(){document.title=old},500);
+  };
+  reload(function(){renderRules();render()});
+})();
+</script>
+</body>
+</html>

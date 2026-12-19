@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ドラム缶 売上の閲覧(店長用)</title>
+<link rel="stylesheet" href="style.css">
+<style>
+.scroll{overflow-x:auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.kpi{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.kpi small{display:block;color:var(--muted);font-size:13px}
+.kpi b{font-size:22px;font-variant-numeric:tabular-nums}
+.kpi em{display:block;font-style:normal;font-size:12px;color:var(--muted)}
+table.sales{width:100%;border-collapse:collapse;min-width:640px;font-variant-numeric:tabular-nums}
+table.sales th,table.sales td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:right;white-space:nowrap}
+table.sales th:first-child,table.sales td:first-child{text-align:left}
+table.sales thead th{font-size:13px;color:var(--muted);position:sticky;top:0;background:var(--card)}
+table.sales tfoot td{font-weight:700;border-top:2px solid var(--line)}
+table.sales td small{display:block;color:var(--muted);font-size:12px}
+.sat{color:#1a5fb4}.sun{color:#c01c28}
+.flag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700;background:var(--warn-soft);color:var(--warn)}
+.nav{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
+.span{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.span button{min-height:44px;padding:0 14px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;font:inherit;font-weight:700;cursor:pointer}
+.span button[aria-pressed="true"]{background:var(--navy);color:#fff;border-color:var(--navy)}
+.bar{display:block;height:8px;border-radius:4px;background:var(--navy);margin-top:4px;min-width:2px;opacity:.75}
+.linkbtn{border:0;background:none;color:var(--navy);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:6px 0;min-height:36px}
+.chk-list li{margin:4px 0}
+.print-only{display:none}
+@media print{
+  body{background:#fff;color:#000}
+  .noprint{display:none!important}
+  .print-only{display:block;margin:0 0 8px}
+  .scroll{overflow:visible}
+  .card{box-shadow:none;border:0;padding:6px 0;break-inside:avoid}
+  .head{display:none}
+  table.sales{min-width:0;font-size:11px}
+  table.sales thead th{position:static}
+  .linkbtn{color:#000;text-decoration:none}
+}
+</style>
+</head>
+<body>
+<main class="wrap wide">
+  <header class="head noprint">
+    <div><small>ドラム缶　西新井店</small><h1>売上の閲覧(店長用)</h1></div>
+    <div class="who"><span id="who"></span><br><button class="btn sm" id="logout">ログアウト</button></div>
+  </header>
+
+  <div class="print-only" id="ph"></div>
+
+  <section class="card noprint">
+    <div class="seg span" role="group" aria-label="見る期間" id="span">
+      <button type="button" data-n="1" aria-pressed="true">1ヶ月</button>
+      <button type="button" data-n="3" aria-pressed="false">3ヶ月</button>
+      <button type="button" data-n="6" aria-pressed="false">半年</button>
+      <button type="button" data-n="12" aria-pressed="false">1年</button>
+      <button type="button" data-n="36" aria-pressed="false">3年</button>
+      <button type="button" data-n="60" aria-pressed="false">5年</button>
+    </div>
+    <div class="nav" style="margin-top:12px">
+      <button class="btn" id="prev" type="button" aria-label="前の期間">◀</button>
+      <label class="f" style="flex:1;min-width:160px"><span id="ym-label">対象月</span><input class="in" type="month" id="ym"></label>
+      <button class="btn" id="next" type="button" aria-label="次の期間">▶</button>
+    </div>
+    <p class="hint" id="range" aria-live="polite"></p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn pri" id="pdf" type="button" disabled>この画面をPDFにする</button>
+      <a class="btn" href="admin.html">シフト管理へ</a>
+    </div>
+    <div class="msg err" id="err" role="alert" hidden></div>
+    <p class="hint" id="loading" aria-live="polite"></p>
+  </section>
+
+  <section class="card">
+    <h2>まとめ</h2>
+    <div class="cards" id="kpi"></div>
+    <p class="hint">売上 = 現金 + 電子マネー。客単価 = 売上 ÷ 客数(円未満切り捨て)。数字が読み取れなかった日(要確認)は、合計に入れていません。</p>
+  </section>
+
+  <section class="card" id="year-card" hidden>
+    <h2>年ごとの売上</h2>
+    <div class="scroll"><table class="sales" id="ytbl"></table></div>
+  </section>
+
+  <section class="card">
+    <h2 id="tbl-title">日ごとの売上</h2>
+    <div class="scroll"><table class="sales" id="tbl"></table></div>
+  </section>
+
+  <section class="card" id="chk-card" hidden>
+    <h2>要確認</h2>
+    <ul class="chk-list" id="chk"></ul>
+    <p class="hint">元データの入力ミスなどで、数字を確かめる必要がある行です。スプレッドシートの「売上報告」を直せば、ここにも反映されます。</p>
+  </section>
+  <p class="hint noprint">PDFは、ブラウザの印刷画面で「PDFに保存」を選びます。ファイル名は、期間と出力日時から自動で付きます。Googleドライブへの自動保存は、これから作ります。</p>
+</main>
+<script src="config.js"></script>
+<script src="auth.js"></script>
+<script>
+(function(){
+  var S=Auth.guard('admin'); if(!S)return;
+  var $=function(i){return document.getElementById(i)}, seq=0, span=1, view=null;
+  var LABEL={1:'1ヶ月',3:'3ヶ月',6:'半年',12:'1年',36:'3年',60:'5年'};
+  $('who').textContent=S.name+'(管理者)';
+  $('logout').onclick=function(){Auth.logout();location.href='index.html'};
+  function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function yen(n){return n==null?'―':Number(n).toLocaleString('ja-JP')}
+  function pad(n){return n<10?'0'+n:''+n}
+  function mi(ym){return +ym.slice(0,4)*12+(+ym.slice(5,7)-1)}           // 月を通し番号に
+  function ymOf(i){return Math.floor(i/12)+'-'+pad(i%12+1)}
+  function jp(ym){return ym.slice(0,4)+'年'+(+ym.slice(5,7))+'月'}
+  var d0=new Date(); $('ym').value=d0.getFullYear()+'-'+pad(d0.getMonth()+1);
+
+  function range(){var end=$('ym').value; if(!end)return null; return {from:ymOf(mi(end)-span+1),to:end}}
+  function setSpan(n){
+    span=n;
+    [].forEach.call($('span').querySelectorAll('button'),function(b){b.setAttribute('aria-pressed',+b.dataset.n===n)});
+    $('ym-label').textContent=n===1?'対象月':'最後の月(ここまでの'+LABEL[n]+')';
+  }
+  $('span').addEventListener('click',function(e){var b=e.target.closest('button[data-n]');if(!b)return;setSpan(+b.dataset.n);load()});
+  function shift(k){var v=$('ym').value;if(!v)return;$('ym').value=ymOf(mi(v)+k*span);load()}
+  $('prev').onclick=function(){shift(-1)}; $('next').onclick=function(){shift(1)}; $('ym').onchange=load;
+  // 月ごとの表で月を押すと、その月の日ごとの表に移る
+  $('tbl').addEventListener('click',function(e){var b=e.target.closest('button[data-ym]');if(!b)return;$('ym').value=b.dataset.ym;setSpan(1);load()});
+
+  function load(){
+    var r0=range(), my=++seq, err=$('err'); err.hidden=true; if(!r0)return;
+    $('range').textContent=span===1?jp(r0.to):jp(r0.from)+'〜'+jp(r0.to);
+    $('loading').textContent='読み込み中…'; $('pdf').disabled=true;
+    ['tbl','ytbl','kpi','chk','ph'].forEach(function(i){$(i).innerHTML=''}); $('chk-card').hidden=true; $('year-card').hidden=true;
+    Auth.call('sales.list',{from:r0.from,to:r0.to},S.token).then(function(r){
+      if(my!==seq)return;                    // 期間を切り替えた後に返ってきた古い返事は捨てる
+      $('loading').textContent='';
+      if(Auth.expired(r))return;
+      if(!r.ok){err.textContent=(r.message||'読み込めませんでした。')+' 期間を選び直すと、読み込み直します。';err.hidden=false;return}
+      view={from:r0.from,to:r0.to,span:span}; render(r0,r.data.rows); $('pdf').disabled=false;
+    });
+  }
+
+  // 数字が1つでも欠けた行は、合計に入れない(間違った合計を出さないため)
+  function usable(x){return x.groups!=null&&x.guests!=null&&x.cash!=null&&x.emoney!=null}
+  function agg(list){ // 昼または夜の行をまとめる(同じ日・区分が2件あっても足す)
+    var a={groups:0,guests:0,cash:0,emoney:0,sales:0,ok:true,gap:0,has:false};
+    (list||[]).forEach(function(x){a.has=true;if(usable(x)){a.groups+=x.groups;a.guests+=x.guests;a.cash+=x.cash;a.emoney+=x.emoney;a.sales+=x.cash+x.emoney}else a.ok=false;if(x.gap)a.gap+=x.gap});
+    return a;
+  }
+  function render(r0,rows){
+    var days={}, order=[], chk=[];
+    rows.forEach(function(x){
+      var d=days[x.day]||(days[x.day]={day:x.day,lunch:[],night:[],list:[]}); if(!days[x.day].n){days[x.day].n=1;order.push(x.day)}
+      d.list.push(x); (x.kind==='昼'?d.lunch:d.night).push(x);
+    });
+    var tot=new Total(), months={}, mOrder=[], body='';
+    function Total(){this.sales=0;this.cash=0;this.emoney=0;this.guests=0;this.groups=0;this.days=0;this.warn=0;this.gap=0}
+    order.forEach(function(k){
+      var d=days[k], L=agg(d.lunch), N=agg(d.night), ym=k.slice(0,4)+'-'+k.slice(5,7);
+      var bad=!L.ok||!N.ok||d.list.some(function(x){return x.status!=='有効'}), s=L.sales+N.sales;
+      var di={day:k,L:L,N:N,s:s,g:L.gap+N.gap,bad:bad,guests:L.guests+N.guests};
+      d.info=di;
+      var m=months[ym]; if(!m){m=months[ym]=new Total();m.ym=ym;mOrder.push(ym)}
+      [tot,m].forEach(function(t){
+        if(s>0||di.guests>0)t.days++;
+        t.sales+=s;t.cash+=L.cash+N.cash;t.emoney+=L.emoney+N.emoney;t.guests+=di.guests;t.groups+=L.groups+N.groups;t.gap+=di.g;if(bad)t.warn++;
+      });
+      d.list.forEach(function(x){ if(x.status!=='有効'||!usable(x)) chk.push((+k.slice(0,4))+'/'+(+k.slice(5,7))+'/'+(+k.slice(8,10))+' '+x.kind+' — '+(x.memo?esc(x.memo):(x.status!=='有効'?esc(x.status):'数字が空欄です'))); });
+    });
+
+    if(span===1){
+      $('tbl-title').textContent='日ごとの売上';
+      order.forEach(function(k){
+        var di=days[k].info, dt=new Date(+k.slice(0,4),+k.slice(5,7)-1,+k.slice(8,10)), w='日月火水木金土'.charAt(dt.getDay()), cls=w==='土'?'sat':(w==='日'?'sun':'');
+        function cell(a){return a.has?(a.ok?yen(a.sales)+'<small>'+a.guests+'人 '+a.groups+'組</small>':'<span class="flag">要確認</span>'):'―'}
+        body+='<tr><td><span class="'+cls+'">'+(+k.slice(5,7))+'/'+(+k.slice(8,10))+'('+w+')</span>'+(di.bad?' <span class="flag">要確認</span>':'')+'</td><td>'+cell(di.L)+'</td><td>'+cell(di.N)+'</td><td>'+((di.L.ok&&di.N.ok)?'<b>'+yen(di.s)+'</b><small>'+di.guests+'人</small>':'―')+'</td><td>'+(di.g?yen(di.g):'')+'</td></tr>';
+      });
+      $('tbl').innerHTML='<thead><tr><th>営業日</th><th>昼(売上)</th><th>夜(売上)</th><th>1日の売上</th><th>誤差</th></tr></thead><tbody>'+
+        (body||'<tr><td colspan="5" style="text-align:center;padding:24px">この月の売上報告はありません。</td></tr>')+'</tbody>'+
+        (order.length?'<tfoot><tr><td>合計</td><td></td><td></td><td>'+yen(tot.sales)+'</td><td></td></tr></tfoot>':'');
+    } else {
+      $('tbl-title').textContent='月ごとの売上';
+      var all=[], i0=mi(r0.from), i1=mi(r0.to), max=0;
+      for(var i=i0;i<=i1;i++){var ym=ymOf(i);all.push(months[ym]||(function(){var t=new Total();t.ym=ym;return t})());}
+      all.forEach(function(m){if(m.sales>max)max=m.sales});
+      all.forEach(function(m){
+        var per=m.guests?Math.floor(m.sales/m.guests):0, avg=m.days?Math.floor(m.sales/m.days):0;
+        body+='<tr><td><button type="button" class="linkbtn" data-ym="'+m.ym+'" title="この月の日ごとを見る">'+jp(m.ym)+'</button>'+(m.warn?' <span class="flag">要確認'+m.warn+'日</span>':'')+
+          '</td><td>'+(m.days?'<b>'+yen(m.sales)+'</b><span class="bar" style="width:'+(max?Math.round(m.sales/max*100):0)+'%"></span>':'―')+'</td><td>'+(m.days?m.days+'日':'―')+'</td><td>'+(m.days?yen(avg):'―')+'</td><td>'+(m.days?yen(m.guests)+'人':'―')+'</td><td>'+(m.days?yen(per):'―')+'</td></tr>';
+      });
+      $('tbl').innerHTML='<thead><tr><th>月</th><th>売上</th><th>営業日数</th><th>1日平均</th><th>客数</th><th>客単価</th></tr></thead><tbody>'+body+'</tbody>'+
+        '<tfoot><tr><td>合計</td><td>'+yen(tot.sales)+'</td><td>'+tot.days+'日</td><td></td><td>'+yen(tot.guests)+'人</td><td></td></tr></tfoot>';
+      if(span>=36){ // 年ごと
+        var ys={}, yo=[];
+        all.forEach(function(m){var y=m.ym.slice(0,4);var t=ys[y]||(ys[y]=new Total(),yo.push(y),ys[y]);t.y=y;t.sales+=m.sales;t.days+=m.days;t.guests+=m.guests;t.cash+=m.cash;t.emoney+=m.emoney;t.n=(t.n||0)+(m.days?1:0)});
+        var yb='';
+        yo.forEach(function(y){var t=ys[y];yb+='<tr><td>'+y+'年'+(t.n<12?'<small>'+t.n+'か月分</small>':'')+'</td><td><b>'+yen(t.sales)+'</b></td><td>'+t.days+'日</td><td>'+(t.n?yen(Math.floor(t.sales/t.n)):'―')+'</td><td>'+yen(t.guests)+'人</td><td>'+(t.guests?yen(Math.floor(t.sales/t.guests)):'―')+'</td></tr>'});
+        $('ytbl').innerHTML='<thead><tr><th>年</th><th>売上</th><th>営業日数</th><th>月平均</th><th>客数</th><th>客単価</th></tr></thead><tbody>'+yb+'</tbody>'; $('year-card').hidden=false;
+      }
+    }
+    var nm=0; for(var k in months) if(months[k].days) nm++;
+    var avg=tot.days?Math.floor(tot.sales/tot.days):0, per=tot.guests?Math.floor(tot.sales/tot.guests):0;
+    var cards=[['売上合計','¥'+yen(tot.sales),'現金 '+yen(tot.cash)+' / 電子マネー '+yen(tot.emoney)],
+      ['営業日数',tot.days+'日','1日平均 ¥'+yen(avg)]];
+    if(span>1)cards.push(['月平均','¥'+yen(nm?Math.floor(tot.sales/nm):0),nm+'か月分のデータ']);
+    cards.push(['客数',yen(tot.guests)+'人',yen(tot.groups)+'組'],['客単価','¥'+yen(per),''],['要確認',tot.warn+'日','']);
+    $('kpi').innerHTML=cards.map(function(c){return '<div class="kpi"><small>'+c[0]+'</small><b>'+c[1]+'</b><em>'+c[2]+'</em></div>'}).join('');
+    $('chk').innerHTML=chk.map(function(t){return '<li>'+t+'</li>'}).join(''); $('chk-card').hidden=!chk.length;
+    var now=new Date();
+    $('ph').innerHTML='<h1 style="font-size:18px;margin:0">ドラム缶 西新井店 売上('+LABEL[span]+')</h1><div>'+(span===1?jp(r0.to):jp(r0.from)+'〜'+jp(r0.to))+' / 出力: '+now.getFullYear()+'/'+pad(now.getMonth()+1)+'/'+pad(now.getDate())+' '+pad(now.getHours())+':'+pad(now.getMinutes())+'</div>';
+  }
+
+  // PDF: ファイル名(印刷画面の「保存名」の初期値)は、期間と出力日時からシステムが決める
+  $('pdf').onclick=function(){
+    if(!view)return;
+    var n=new Date(), stamp=n.getFullYear()+pad(n.getMonth()+1)+pad(n.getDate())+'-'+pad(n.getHours())+pad(n.getMinutes());
+    var name='ドラム缶西新井店_売上_'+(view.span===1?view.to:view.from+'〜'+view.to)+'_'+LABEL[view.span]+'_'+stamp;
+    var old=document.title; document.title=name; window.print(); setTimeout(function(){document.title=old},500);
+  };
+  setSpan(1); load();
+})();
+</script>
+</body>
+</html>

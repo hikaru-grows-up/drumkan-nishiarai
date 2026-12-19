@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ドラム缶 出退勤</title>
+<style>
+:root{
+  --bg:#f1f4f6; --card:#fff; --ink:#14202b; --muted:#5f6c77; --line:#d8dfe4;
+  --navy:#1f3a5f; --in:#1b7a58; --in-soft:#dff1ea; --out:#c4452c; --out-soft:#f9e4de; --brk:#9a6a00; --brk-soft:#fbf0d2;
+  --font:"Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0f171e; --card:#17222b; --ink:#e8eef2; --muted:#9aa8b3; --line:#2a3844;
+  --navy:#8db0dc; --in:#4cc596; --in-soft:#17332a; --out:#f08467; --out-soft:#3a211b; --brk:#e6b84a; --brk-soft:#37290c; color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);line-height:1.5;-webkit-text-size-adjust:100%}
+button,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--navy);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.wrap{max-width:480px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px max(32px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:16px}
+.head{background:var(--navy);color:#fff;border-radius:16px;padding:18px 20px;display:flex;flex-direction:column;gap:2px}
+@media (prefers-color-scheme:dark){.head{background:#223246;color:#e8eef2}}
+.head small{opacity:.8;font-size:13px}
+.clock{font-size:44px;font-weight:900;letter-spacing:.02em;font-variant-numeric:tabular-nums;line-height:1.15}
+.head .date{font-size:15px;font-weight:500}
+.sec-title{font-size:14px;font-weight:700;color:var(--muted);margin:0 0 8px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.sec-title span{font-weight:400;font-size:12px}
+.sel{width:100%;min-height:60px;font-size:20px;font-weight:700;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:0 16px;cursor:pointer}
+.sel:focus{border-color:var(--navy)}
+.act{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.act-who{font-size:15px;color:var(--muted);min-height:1.5em}
+.act-who b{color:var(--ink);font-size:20px}
+.act-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.big{min-height:84px;border:0;border-radius:16px;font-size:26px;font-weight:900;cursor:pointer;color:#fff;letter-spacing:.08em}
+.big.in{background:var(--in)}.big.out{background:var(--out)}
+@media (prefers-color-scheme:dark){.big{color:#0b1218}}
+.big:disabled{background:var(--line);color:var(--muted);cursor:not-allowed}
+.big:active:not(:disabled){transform:scale(.98)}
+.brk{min-height:52px;border-radius:14px;border:2px solid var(--brk);background:var(--brk-soft);color:var(--brk);font-size:18px;font-weight:700;cursor:pointer}
+.brk[hidden]{display:none}
+.hint{font-size:13px;color:var(--muted);margin:0}
+.done{background:var(--in-soft);color:var(--in);border-radius:12px;padding:10px 14px;font-weight:700}
+.done[hidden]{display:none}
+.log{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.log li{display:grid;grid-template-columns:56px 1fr auto;gap:10px;align-items:center;padding:12px 16px;border-top:1px solid var(--line)}
+.log li:first-child{border-top:0}
+.log .t{font-variant-numeric:tabular-nums;font-weight:700;font-size:17px}
+.log .n small{display:block;color:var(--muted);font-size:12px}
+.badge{font-size:13px;font-weight:700;padding:3px 10px;border-radius:999px}
+.badge.in{background:var(--in-soft);color:var(--in)}.badge.out{background:var(--out-soft);color:var(--out)}.badge.brk{background:var(--brk-soft);color:var(--brk)}
+.empty{padding:20px 16px;color:var(--muted);text-align:center;display:block!important}
+.foot{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:8px}
+.link{align-self:flex-start;background:none;border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer;color:var(--muted);font-size:13px;min-height:40px}
+.toast{position:fixed;left:16px;right:16px;bottom:max(16px,env(safe-area-inset-bottom));max-width:448px;margin:0 auto;background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.toast[hidden]{display:none}
+.toast button{background:none;border:1px solid currentColor;border-radius:10px;padding:8px 12px;cursor:pointer;font-weight:700;min-height:40px;white-space:nowrap}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="head">
+    <small>ドラム缶　西新井店 ・ 出退勤</small>
+    <div class="clock" id="clock" aria-label="現在時刻">--:--:--</div>
+    <div class="date" id="date"></div>
+  </header>
+
+  <section aria-labelledby="t-staff">
+    <h2 class="sec-title" id="t-staff"><label for="staff">スタッフを選ぶ</label></h2>
+    <select class="sel" id="staff"></select>
+  </section>
+
+  <section class="act" aria-label="打刻">
+    <div class="act-who" id="who">スタッフを選んでください</div>
+    <div class="done" id="done" hidden></div>
+    <div class="act-row">
+      <button class="big in" id="btn-in" disabled>出勤</button>
+      <button class="big out" id="btn-out" disabled>退勤</button>
+    </div>
+    <button class="brk" id="btn-brk" hidden></button>
+    <p class="hint" id="hint">勤務中の人は「退勤」、それ以外は「出勤」だけ押せます。</p>
+  </section>
+
+  <section aria-labelledby="t-log">
+    <h2 class="sec-title" id="t-log">今日の打刻 <span id="bd"></span></h2>
+    <ul class="log" id="log"></ul>
+  </section>
+
+  <div class="foot">
+    <div>サンプルのスタッフと打刻です。保存はこの端末のブラウザだけで、本番ではスプレッドシートに記録します。</div>
+    <button class="link" id="reset">サンプルに戻す</button>
+  </div>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden>
+  <span id="toast-msg"></span><button id="toast-undo">取り消し</button>
+</div>
+
+<script src="shift/staff.local.js"></script>
+<script>
+(function(){
+  var STAFF=(window.STAFF_LOCAL?window.STAFF_LOCAL.users.map(function(u,i){return {id:+u.id,name:u.name,on:i<4}}):[{id:1,name:'山田'},{id:2,name:'佐藤'},{id:3,name:'鈴木'},{id:4,name:'高橋'},{id:5,name:'田中'},{id:6,name:'伊藤'}]); // お店の名簿は shift/staff.local.js(無ければダミー)
+  var KEY='drum-attendance-proto-v2', CUT=6, UNDO_MS=8000;
+  // 種別: in=出勤 out=退勤 bs=休憩入 be=休憩終
+  var LABEL={in:'出勤',out:'退勤',bs:'休憩入',be:'休憩終'}, BADGE={in:'in',out:'out',bs:'brk',be:'brk'};
+  var logs=[], selected=null, nextId=1, toastTimer=null, lastAdded=null, doneMsg=null;
+  var $=function(i){return document.getElementById(i)};
+
+  function seed(){var n=Date.now(),m=60000;
+    return [{id:1,s:1,t:'in',ts:n-70*m},{id:2,s:3,t:'in',ts:n-60*m},{id:3,s:2,t:'in',ts:n-45*m},{id:4,s:3,t:'out',ts:n-10*m}]}
+  function load(){try{var r=JSON.parse(localStorage.getItem(KEY));if(Array.isArray(r))return r}catch(e){}return null}
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(logs))}catch(e){}}
+  function pad(n){return n<10?'0'+n:''+n}
+  function bday(ts){var d=new Date(ts-CUT*3600000);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
+  function hm(ts){var d=new Date(ts);return pad(d.getHours())+':'+pad(d.getMinutes())}
+  function dur(ms){var mn=Math.max(0,Math.round(ms/60000));return Math.floor(mn/60)+'時間'+pad(mn%60)+'分'}
+  function nameOf(id){for(var i=0;i<STAFF.length;i++)if(STAFF[i].id===id)return STAFF[i].name;return ''}
+  function lastOf(id){var r=null;logs.forEach(function(l){if(l.s===id&&(!r||l.ts>=r.ts))r=l});return r}
+  function status(id){
+    var l=lastOf(id);
+    if(!l)return {k:'none',label:'未出勤'};
+    if(l.t==='out')return {k:'done',label:'退勤済 '+hm(l.ts)};
+    var stale=bday(l.ts)!==bday(Date.now());
+    if(stale)return {k:'stale',label:'要確認 '+hm(l.ts)+'〜',working:true,onBreak:l.t==='bs'};
+    if(l.t==='bs')return {k:'break',label:'休憩中 '+hm(l.ts)+'〜',working:true,onBreak:true};
+    return {k:'work',label:'勤務中',working:true};
+  }
+  // 最後の出勤から退勤までの実働(休憩を除く)
+  function worked(id,endTs){
+    var ev=logs.filter(function(l){return l.s===id&&l.ts<=endTs}).sort(function(a,b){return a.ts-b.ts});
+    var start=null,brk=0,bs=null;
+    ev.forEach(function(l){
+      if(l.t==='in'){start=l.ts;brk=0;bs=null}
+      else if(l.t==='bs'&&start!=null)bs=l.ts;
+      else if(l.t==='be'&&bs!=null){brk+=l.ts-bs;bs=null}
+    });
+    if(start==null)return null;
+    if(bs!=null)brk+=endTs-bs;
+    return endTs-start-brk;
+  }
+
+  function renderStaff(){
+    var mark={none:'',work:'　● 勤務中',break:'　◐ 休憩中',done:'　退勤済',stale:'　▲ 要確認'};
+    var html='<option value="">選んでください</option>'+STAFF.map(function(p){
+      return '<option value="'+p.id+'">'+p.name+mark[status(p.id).k]+'</option>'}).join('');
+    if(html!==renderStaff.last){$('staff').innerHTML=html;renderStaff.last=html}
+    $('staff').value=selected==null?'':String(selected);
+  }
+  function renderAct(){
+    var bi=$('btn-in'),bo=$('btn-out'),bb=$('btn-brk'),dn=$('done');
+    if(doneMsg&&doneMsg.s===selected){dn.hidden=false;dn.textContent=doneMsg.text}else dn.hidden=true;
+    if(selected==null){
+      $('who').textContent='スタッフを選んでください';
+      bi.disabled=true;bo.disabled=true;bb.hidden=true;
+      $('hint').textContent='勤務中の人は「退勤」、それ以外は「出勤」だけ押せます。';return;
+    }
+    var st=status(selected);
+    $('who').innerHTML='<b>'+nameOf(selected)+'</b> さん　'+st.label;
+    bi.disabled=!!st.working; bo.disabled=!st.working||!!st.onBreak;
+    if(st.working){bb.hidden=false;bb.textContent=st.onBreak?'休憩終わり':'休憩に入る'}else bb.hidden=true;
+    $('hint').textContent=st.k==='stale'
+      ?'前の営業日の出勤が残っています。退勤を押すと、その分も記録されます。'
+      :(st.onBreak?'休憩を終えてから退勤してください。':(st.working?'退勤を押すと、勤務時間が記録されます。':'出勤を押すと、今の時刻で記録されます。'));
+    if(st.k==='stale'&&st.onBreak)bo.disabled=true;
+  }
+  function renderLog(){
+    var today=bday(Date.now()),d=new Date(Date.now()-CUT*3600000);
+    $('bd').textContent='営業日 '+(d.getMonth()+1)+'/'+d.getDate()+'(朝'+CUT+'時切替)';
+    var rows=logs.filter(function(l){return bday(l.ts)===today}).sort(function(a,b){return b.ts-a.ts});
+    if(!rows.length){$('log').innerHTML='<li class="empty">まだ打刻がありません</li>';return}
+    $('log').innerHTML=rows.map(function(l){
+      var sub='';
+      if(l.t==='out'){var w=worked(l.s,l.ts);if(w!=null)sub='<small>勤務 '+dur(w)+'</small>'}
+      return '<li><span class="t">'+hm(l.ts)+'</span><span class="n">'+nameOf(l.s)+sub+'</span><span class="badge '+BADGE[l.t]+'">'+LABEL[l.t]+'</span></li>';
+    }).join('');
+  }
+  function render(){renderStaff();renderAct();renderLog()}
+
+  function showToast(msg){
+    $('toast-msg').textContent=msg;$('toast').hidden=false;
+    clearTimeout(toastTimer);toastTimer=setTimeout(function(){$('toast').hidden=true;lastAdded=null},UNDO_MS);
+  }
+  function punch(type){
+    if(selected==null)return;
+    var st=status(selected);
+    if(type==='in'&&st.working)return;
+    if(type!=='in'&&!st.working)return;
+    var now=Date.now(),rec={id:nextId++,s:selected,t:type,ts:now};
+    logs.push(rec);lastAdded=rec.id;save();
+    var msg=nameOf(selected)+' さん '+hm(now)+' '+LABEL[type];
+    doneMsg=null;
+    if(type==='out'){var w=worked(selected,now);if(w!=null){doneMsg={s:selected,text:'お疲れさまでした。勤務時間 '+dur(w)};msg+='(勤務 '+dur(w)+')'}}
+    showToast(msg+' を記録しました');render();
+  }
+  $('btn-in').onclick=function(){punch('in')};
+  $('btn-out').onclick=function(){punch('out')};
+  $('btn-brk').onclick=function(){var st=status(selected);punch(st.onBreak?'be':'bs')};
+  $('toast-undo').onclick=function(){
+    if(lastAdded==null)return;
+    logs=logs.filter(function(l){return l.id!==lastAdded});lastAdded=null;doneMsg=null;save();
+    $('toast').hidden=true;clearTimeout(toastTimer);render();
+  };
+  $('staff').onchange=function(){selected=this.value?parseInt(this.value,10):null;doneMsg=null;render()};
+  $('reset').onclick=function(){if(!confirm('サンプルの状態に戻します。よろしいですか?'))return;logs=seed();nextId=logs.length+1;selected=null;lastAdded=null;doneMsg=null;save();$('toast').hidden=true;render()};
+
+  function tick(){
+    var d=new Date();
+    $('clock').textContent=pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());
+    $('date').textContent=d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日('+'日月火水木金土'.charAt(d.getDay())+')';
+  }
+  logs=load()||seed();
+  logs.forEach(function(l){if(l.id>=nextId)nextId=l.id+1});
+  tick();render();
+  setInterval(function(){tick();renderStaff();renderAct();renderLog()},1000);
+})();
+</script>
+</body>
+</html>

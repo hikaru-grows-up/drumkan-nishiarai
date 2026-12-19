@@ -1,0 +1,55 @@
+:root{
+  --bg:#f1f4f6; --card:#fff; --ink:#14202b; --muted:#5f6c77; --line:#d8dfe4;
+  --navy:#1f3a5f; --acc:#1b7a58; --acc-soft:#dff1ea; --warn:#9a6a00; --warn-soft:#fbf0d2; --danger:#c4452c; --danger-soft:#f9e4de;
+  --font:"Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0f171e; --card:#17222b; --ink:#e8eef2; --muted:#9aa8b3; --line:#2a3844;
+  --navy:#8db0dc; --acc:#4cc596; --acc-soft:#17332a; --warn:#e6b84a; --warn-soft:#37290c; --danger:#f08467; --danger-soft:#3a211b; color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);line-height:1.5;-webkit-text-size-adjust:100%}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--navy);outline-offset:2px}
+.wrap{max-width:520px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px max(40px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:16px}
+.wrap.wide{max-width:960px}
+.head{background:var(--navy);color:#fff;border-radius:16px;padding:16px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+@media (prefers-color-scheme:dark){.head{background:#223246;color:#e8eef2}}
+.head small{opacity:.8;font-size:13px;display:block}
+.head h1{margin:0;font-size:20px}
+.head .who{font-size:13px;text-align:right}
+.head .btn{color:var(--ink)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.card h2{margin:0;font-size:16px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);font-weight:700}
+.in,.sel{min-height:52px;border:2px solid var(--line);border-radius:12px;background:var(--card);padding:0 14px;font-size:18px;font-weight:700;width:100%}
+.in:focus,.sel:focus{border-color:var(--navy)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:0;border:2px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{min-height:48px;border:0;background:var(--card);font-weight:700;font-size:16px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--navy);color:#fff}
+@media (prefers-color-scheme:dark){.seg button[aria-pressed="true"]{color:#0b1218}}
+.btn{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 16px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;color:inherit}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-size:18px;min-height:54px}
+@media (prefers-color-scheme:dark){.btn.pri{color:#0b1218}}
+.btn.sm{min-height:38px;font-size:13px;padding:0 12px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.msg{border-radius:10px;padding:10px 12px;font-weight:700;font-size:14px}
+.msg.err{background:var(--danger-soft);color:var(--danger)}
+.msg.ok{background:var(--acc-soft);color:var(--acc)}
+.msg.warn{background:var(--warn-soft);color:var(--warn)}
+.msg[hidden]{display:none}
+.hint{font-size:12px;color:var(--muted);margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:0 14px;border-radius:999px;border:2px solid var(--line);background:var(--card);font-weight:700;font-size:15px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--acc-soft);border-color:var(--acc);color:var(--acc)}
+.chip[aria-pressed="true"]::before{content:"✓ "}
+.rng{display:flex;align-items:center;gap:6px}
+.tin{min-height:44px;width:84px;border:2px solid var(--line);border-radius:10px;background:var(--card);text-align:center;font-size:17px;font-weight:700;font-variant-numeric:tabular-nums}
+.tin:focus{border-color:var(--navy)}
+.tin[aria-invalid="true"]{border-color:var(--danger);background:var(--danger-soft)}
+.rm{min-height:44px;width:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);font-size:20px;cursor:pointer;color:var(--muted)}
+.day{border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:8px}
+.day:first-child{border-top:0;padding-top:0}
+.day b{font-size:16px}
+.day .sat{color:#2b6cb0}.day .sun{color:var(--danger)}
