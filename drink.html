@@ -60,6 +60,8 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
 .hint{font-size:12px;color:var(--muted);margin:0}
 .toast{position:fixed;left:16px;right:16px;bottom:max(16px,env(safe-area-inset-bottom));max-width:448px;margin:0 auto;background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 14px}
 .toast[hidden]{display:none}
+.foot2{display:flex;gap:8px;flex-wrap:wrap}
+.foot2 .btn{text-decoration:none}
 [inert]{opacity:.4}
 .need{background:#fbf0d2;color:#9a6a00;border-radius:10px;padding:10px 12px;font-weight:700;font-size:14px;margin-top:10px}
 @media (prefers-color-scheme:dark){.need{background:#37290c;color:#e6b84a}}
@@ -98,37 +100,79 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
     <div id="sum"></div>
   </section>
 
-  <p class="hint">試作です。スタッフ・銘柄・出勤者はダミーで、保存はこの端末のブラウザだけです。本番ではスプレッドシートに記録し、出勤者は出退勤データから自動で出します。</p>
+  <section class="card" aria-label="保存">
+    <p class="hint" id="savestate"></p>
+    <button class="btn pri" id="save" type="button" disabled>保存する</button>
+    <p class="hint">入力は、「保存する」を押すまでスプレッドシートには記録されません(途中の内容はこの端末に残ります)。保存し直すと、その日の内容が置き換わり、前の内容は「取消」として履歴に残ります。直せるのは今日から7日前までです。</p>
+  </section>
   <button class="btn dng sm" id="reset" style="align-self:flex-start">この日の入力を消す</button>
+  <div class="foot2"><a class="btn sm" href="tablet.html">メニューへ戻る</a> <button class="btn sm" id="logout" type="button">ログアウト</button></div>
 </main>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="shift/staff.local.js"></script>
+<script src="shift/config.js"></script>
+<script src="shift/auth.js"></script>
 <script src="calc.js"></script>
 <script>
 (function(){
-  var C=DrinkCalc, CUT=6, $=function(i){return document.getElementById(i)};
-  // ダミーデータ(本番ではマスタ/出退勤データから取得)
-  var STAFF=(window.STAFF_LOCAL?window.STAFF_LOCAL.users.map(function(u,i){return {id:+u.id,name:u.name,on:i<4}}):[{id:1,name:'山田',on:true},{id:2,name:'佐藤',on:true},{id:3,name:'鈴木',on:true},{id:4,name:'高橋',on:true},{id:5,name:'田中',on:false},{id:6,name:'伊藤',on:false}]); // お店の名簿は shift/staff.local.js(無ければダミー)
+  var A=Auth.guard('tablet'); if(!A)return;
+  var C=DrinkCalc, $=function(i){return document.getElementById(i)};
+  // スタッフ一覧と出勤者(on)は、出退勤のデータ(GAS)から取る
+  var STAFF=[];
   var MASTER0=[{name:'アスティ',price:5000},{name:'カフェドパリ',price:6000},{name:'モエ',price:13000},{name:'モエロゼ',price:15000},{name:'モエネクター',price:25000},{name:'オリジナルシャンパン',price:15000}];
   var MK='drum-champ-master-v2', LK='drum-drink-last-members-v1';
   var master=load(MK)||MASTER0, lastMembers=load(LK)||[];
-  var S={date:'',tantou:'',cups:{},champ:[],showAll:false}, seq=1;
+  var S={date:'',tantou:'',cups:{},champ:[],showAll:false,dirty:false}, seq=1, busy=false, today='';
 
   function load(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
   function put(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
   function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
   function yen(n){return '¥'+Number(n).toLocaleString('ja-JP')}
   function pad(n){return n<10?'0'+n:''+n}
-  function bday(){var d=new Date(Date.now()-CUT*3600000);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
   function nameOf(id){for(var i=0;i<STAFF.length;i++)if(STAFF[i].id===id)return STAFF[i].name;return ''}
-  function key(){return 'drum-drink-day-'+S.date}
-  function save(){put(key(),{tantou:S.tantou,cups:S.cups,champ:S.champ})}
-  function loadDay(){var r=load(key());S.tantou=r&&r.tantou||'';S.cups=r&&r.cups||{};S.champ=r&&r.champ||[];S.champ.forEach(function(c){if(c.id>=seq)seq=c.id+1})}
+  // 下書き(この端末だけ)。保存ボタンで初めてGASに送る
+  function key(){return 'drum-drink-draft-v2-'+S.date}
+  function saveDraft(){put(key(),{tantou:S.tantou,cups:S.cups,champ:S.champ,dirty:S.dirty})}
+  function touch(){S.dirty=true;saveDraft();renderState()}
+  function dayText(){return S.date.replace(/-/g,'/')}
+  function useState(r){S.tantou=r&&r.tantou||'';S.cups=r&&r.cups||{};S.champ=r&&r.champ||[];S.champ.forEach(function(c){if(c.id>=seq)seq=c.id+1})}
+  // サーバーの形 → 画面の形
+  function fromServer(d){
+    var known={},dropped=false;STAFF.forEach(function(p){known[p.id]=1});
+    var cups={};Object.keys(d.cups||{}).forEach(function(id){if(known[id])cups[id]=d.cups[id];else dropped=true});
+    var champ=(d.champ||[]).map(function(c){
+      var mem=c.members.filter(function(id){if(known[id])return true;dropped=true;return false}),idx='other';
+      master.forEach(function(m,j){if(idx==='other'&&m.name===c.brand&&m.price===c.price)idx=String(j)});
+      return {id:seq++,brand:idx,name:idx==='other'?c.brand:'',price:idx==='other'?String(c.price):'',members:mem};
+    });
+    if(dropped)toast('名簿にいない人の記録は表示されません');
+    return {tantou:known[d.tantou]?d.tantou:'',cups:cups,champ:champ};
+  }
+  // 画面の形 → サーバーの形(還元額は送らない。GAS側で計算し直す)
+  function toServer(){
+    var cups={};Object.keys(S.cups).forEach(function(id){var c=S.cups[id];if(c.d>0||c.s>0)cups[id]={d:c.d,s:c.s}});
+    return {bday:dayText(),tantou:S.tantou,cups:cups,champ:S.champ.map(function(c){
+      return {brand:c.brand==='other'?String(c.name||'').trim():(master[+c.brand]?master[+c.brand].name:''),price:champPrice(c),members:c.members.slice()};
+    })};
+  }
+  function loadDay(){
+    var draft=load(key());
+    return Auth.call('drink.today',{bday:dayText()},A.token).then(function(r){
+      if(!r.ok&&!Auth.expired(r))toast(r.message||'読み込めませんでした');
+      if(draft&&draft.dirty){useState(draft);S.dirty=true;toast('保存していない入力を戻しました')}
+      else if(r.ok){useState(fromServer(r.data));S.dirty=false;saveDraft()}
+      else{useState(draft||{});S.dirty=!!(draft&&draft.dirty)}
+      render();
+    });
+  }
+  function renderState(){
+    $('savestate').textContent=S.dirty?'⚠ 保存していない変更があります。「保存する」を押してください。':'保存済み(スプレッドシートと同じ内容です)';
+    $('save').disabled=busy||!S.dirty||!S.tantou;
+  }
   function toast(m){var t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(function(){t.hidden=true},2500)}
   function cup(id){return S.cups[id]||{d:0,s:0}}
   function champPrice(c){return c.brand==='other'?(parseInt(c.price,10)||0):(master[+c.brand]?master[+c.brand].price:0)}
-  function visible(id){var st=STAFF.filter(function(p){return p.id===id})[0];return S.showAll||st.on||cup(id).d>0||cup(id).s>0}
+  function visible(id){var st=STAFF.filter(function(p){return p.id===id})[0];return S.showAll||(st&&st.on)||cup(id).d>0||cup(id).s>0}
 
   function renderTop(){
     $('tantou').innerHTML='<option value="">選んでください</option>'+STAFF.map(function(p){return '<option value="'+p.id+'"'+(String(p.id)===String(S.tantou)?' selected':'')+'>'+esc(p.name)+'</option>'}).join('');
@@ -171,7 +215,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
   function renderSum(){
     var tot={};
     STAFF.forEach(function(p){var c=cup(p.id),dp=C.drinkPayout(c.d,c.s);tot[p.id]={d:dp.d,s:dp.s,ch:0}});
-    S.champ.forEach(function(c){var per=C.champagnePerPerson(champPrice(c),c.members.length);c.members.forEach(function(id){tot[id].ch+=per})});
+    S.champ.forEach(function(c){var per=C.champagnePerPerson(champPrice(c),c.members.length);c.members.forEach(function(id){if(tot[id])tot[id].ch+=per})});
     var rows='',all=0;
     STAFF.forEach(function(p){var t=tot[p.id],sum=t.d+t.s+t.ch;if(!sum)return;all+=sum;
       rows+='<tr><td>'+esc(p.name)+'</td><td>'+yen(t.d)+'</td><td>'+yen(t.s)+'</td><td>'+yen(t.ch)+'</td><td><b>'+yen(sum)+'</b></td></tr>'});
@@ -185,39 +229,67 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
       if(off)el.setAttribute('inert','');else el.removeAttribute('inert');
     });
   }
-  function render(){renderTop();renderDS();renderChamp();renderSum();lock()}
-  function change(){save();renderDS();renderSum()}
+  function render(){renderTop();renderDS();renderChamp();renderSum();lock();renderState()}
+  function change(){touch();renderDS();renderSum()}
   function findC(id){for(var i=0;i<S.champ.length;i++)if(S.champ[i].id===+id)return S.champ[i]}
   function newC(src){return {id:seq++,brand:src?src.brand:'0',name:src?src.name:'',price:src?src.price:'',members:src?src.members.slice():[]}}
 
   document.addEventListener('click',function(e){
     var b=e.target.closest('button');if(!b)return;var a=b.dataset.a,c;
-    if(a==='cup'){var id=+b.dataset.id,k=b.dataset.k,cc=cup(id);var nx=Math.max(0,cc[k]+(+b.dataset.dx));S.cups[id]={d:cc.d,s:cc.s};S.cups[id][k]=nx;save();renderDS();renderSum();return}
-    if(a==='mem'){c=findC(b.dataset.cid);var id2=+b.dataset.id,ix=c.members.indexOf(id2);if(ix>=0)c.members.splice(ix,1);else c.members.push(id2);lastMembers=c.members.slice();put(LK,lastMembers);save();renderChamp();renderSum();return}
-    if(a==='copy'){c=findC(b.dataset.cid);S.champ.splice(S.champ.indexOf(c)+1,0,newC(c));save();renderChamp();renderSum();return}
-    if(a==='last'){c=findC(b.dataset.cid);c.members=lastMembers.slice();save();renderChamp();renderSum();return}
-    if(a==='del'){c=findC(b.dataset.cid);S.champ.splice(S.champ.indexOf(c),1);save();renderChamp();renderSum();return}
+    if(a==='cup'){var id=b.dataset.id,k=b.dataset.k,cc=cup(id);var nx=Math.max(0,cc[k]+(+b.dataset.dx));S.cups[id]={d:cc.d,s:cc.s};S.cups[id][k]=nx;touch();renderDS();renderSum();return}
+    if(a==='mem'){c=findC(b.dataset.cid);var id2=b.dataset.id,ix=c.members.indexOf(id2);if(ix>=0)c.members.splice(ix,1);else c.members.push(id2);lastMembers=c.members.slice();put(LK,lastMembers);touch();renderChamp();renderSum();return}
+    if(a==='copy'){c=findC(b.dataset.cid);S.champ.splice(S.champ.indexOf(c)+1,0,newC(c));touch();renderChamp();renderSum();return}
+    if(a==='last'){c=findC(b.dataset.cid);c.members=lastMembers.slice();touch();renderChamp();renderSum();return}
+    if(a==='del'){c=findC(b.dataset.cid);S.champ.splice(S.champ.indexOf(c),1);touch();renderChamp();renderSum();return}
     if(a==='toMaster'){c=findC(b.dataset.cid);var p=parseInt(c.price,10);if(!c.name||!(p>0)){toast('銘柄名と金額を入れてください');return}
-      master.push({name:c.name,price:p});put(MK,master);c.brand=String(master.length-1);save();renderChamp();toast('一覧に追加しました');return}
+      master.push({name:c.name,price:p});put(MK,master);c.brand=String(master.length-1);touch();renderChamp();toast('一覧に追加しました');return}
   });
   document.addEventListener('change',function(e){
     var t=e.target,a=t.dataset.a,c;
-    if(a==='brand'){c=findC(t.dataset.cid);c.brand=t.value;save();renderChamp();renderSum()}
+    if(a==='brand'){c=findC(t.dataset.cid);c.brand=t.value;touch();renderChamp();renderSum()}
   });
   document.addEventListener('input',function(e){
     var t=e.target,a=t.dataset.a,c;
-    if(a==='oname'){c=findC(t.dataset.cid);c.name=t.value;save()}
-    if(a==='oprice'){c=findC(t.dataset.cid);c.price=t.value.replace(/[^0-9]/g,'');save();
+    if(a==='oname'){c=findC(t.dataset.cid);c.name=t.value;touch()}
+    if(a==='oprice'){c=findC(t.dataset.cid);c.price=t.value.replace(/[^0-9]/g,'');touch();
       var r=t.closest('.champ').querySelector('.res');var n=c.members.length,p=champPrice(c);
       r.className=(n&&p>0)?'res':'res none';r.textContent=n===0?'担当者を選んでください':(p<=0?'金額を入れてください':n+'人 ・ '+C.rateLabel(n)+' ・ 1人あたり '+yen(C.champagnePerPerson(p,n)));renderSum()}
   });
-  $('tantou').addEventListener('change',function(){S.tantou=this.value;save();lock()});
-  $('date').addEventListener('change',function(){if(!this.value)return;S.date=this.value;loadDay();render()});
+  $('tantou').addEventListener('change',function(){S.tantou=this.value;touch();lock()});
+  $('date').addEventListener('change',function(){if(!this.value)return;if(S.dirty&&!confirm('保存していない入力があります。別の日を開くと、この日の入力は端末の下書きに残ります。よろしいですか?')){this.value=S.date;return}S.date=this.value;loadDay()});
   $('ds-all').addEventListener('click',function(){S.showAll=!S.showAll;renderDS();renderChamp()});
-  $('ch-add').addEventListener('click',function(){S.champ.push(newC());save();renderChamp();renderSum()});
-  $('reset').addEventListener('click',function(){if(!confirm('この日の入力を消します。よろしいですか?'))return;S.tantou='';S.cups={};S.champ=[];save();render()});
+  $('ch-add').addEventListener('click',function(){S.champ.push(newC());touch();renderChamp();renderSum()});
+  $('reset').addEventListener('click',function(){if(!confirm('この日の入力を消します。よろしいですか?'))return;S.tantou='';S.cups={};S.champ=[];touch();render()});
 
-  S.date=bday();loadDay();render();
+  $('logout').onclick=function(){if(S.dirty&&!confirm('保存していない入力があります。ログアウトしますか?'))return;Auth.logout();location.href=Auth.urls.login};
+  window.addEventListener('beforeunload',function(e){if(S.dirty){e.preventDefault();e.returnValue=''}});
+  $('save').onclick=function(){
+    if(busy)return;
+    if(!S.tantou){toast('集計担当を選んでください');return}
+    var d=toServer();
+    for(var i=0;i<d.champ.length;i++){var c=d.champ[i];
+      if(!c.brand||!(c.price>0)){toast((i+1)+'本目のシャンパンの銘柄と金額を入れてください');return}
+      if(!c.members.length){toast((i+1)+'本目のシャンパンの担当者を選んでください');return}}
+    busy=true;renderState();$('save').textContent='保存中…';
+    d.requestId='d'+Date.now()+Math.random().toString(36).slice(2,8);
+    Auth.call('drink.save',d,A.token).then(function(r){
+      busy=false;$('save').textContent='保存する';
+      if(!r.ok){if(!Auth.expired(r))toast(r.message||'保存できませんでした。もう一度お試しください。');renderState();return}
+      S.dirty=false;saveDraft();renderState();
+      toast(r.data.unchanged?'変更はありませんでした':'保存しました');
+    });
+  };
+
+  // 最初に、スタッフ一覧と出勤者(出退勤データ)・今日の営業日を取ってから表示する
+  Auth.call('attendance.today',{},A.token).then(function(r){
+    if(!r.ok){if(!Auth.expired(r))toast(r.message||'読み込めませんでした');return}
+    STAFF=r.data.staff.map(function(p){return {id:p.id,name:p.name,on:p.k!=='none'}});
+    var m=/^(\d{4})\/(\d{2})\/(\d{2})$/.exec(r.data.bday);
+    S.date=m[1]+'-'+m[2]+'-'+m[3];today=S.date;
+    var mn=new Date(Date.UTC(+m[1],+m[2]-1,+m[3])-7*86400000);
+    $('date').max=today;$('date').min=mn.getUTCFullYear()+'-'+pad(mn.getUTCMonth()+1)+'-'+pad(mn.getUTCDate());
+    return loadDay();
+  });
 })();
 </script>
 </body>
