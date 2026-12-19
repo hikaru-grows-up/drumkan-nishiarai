@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ドラム缶 売上報告</title>
+<style>
+:root{
+  --bg:#f1f4f6; --card:#fff; --ink:#14202b; --muted:#5f6c77; --line:#d8dfe4;
+  --navy:#1f3a5f; --acc:#1b7a58; --acc-soft:#dff1ea; --warn:#9a6a00; --warn-soft:#fbf0d2; --danger:#c4452c;
+  --font:"Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0f171e; --card:#17222b; --ink:#e8eef2; --muted:#9aa8b3; --line:#2a3844;
+  --navy:#8db0dc; --acc:#4cc596; --acc-soft:#17332a; --warn:#e6b84a; --warn-soft:#37290c; --danger:#f08467; color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);line-height:1.5;-webkit-text-size-adjust:100%}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--navy);outline-offset:2px}
+.wrap{max-width:480px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px max(40px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:16px}
+.head{background:var(--navy);color:#fff;border-radius:16px;padding:16px 20px}
+@media (prefers-color-scheme:dark){.head{background:#223246;color:#e8eef2}}
+.head small{opacity:.8;font-size:13px}
+.head h1{margin:2px 0 0;font-size:22px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.card h2{margin:0;font-size:16px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.card h2 span{font-size:12px;font-weight:400;color:var(--muted)}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);font-weight:700}
+.in,.sel{min-height:48px;border:2px solid var(--line);border-radius:12px;background:var(--card);padding:0 12px;font-size:17px;font-weight:700;width:100%}
+.in:focus,.sel:focus{border-color:var(--navy)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.row{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.row:first-of-type{border-top:0}
+.row .nm{font-weight:700;font-size:17px}
+.row .cnt{display:flex;align-items:center;gap:6px}
+.row .lbl{font-size:11px;color:var(--muted);text-align:center}
+.step{display:flex;align-items:center;gap:4px}
+.step button{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:22px;font-weight:700;cursor:pointer}
+.step button:active{transform:scale(.95)}
+.step output{min-width:28px;text-align:center;font-size:20px;font-weight:900;font-variant-numeric:tabular-nums}
+.btn{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-weight:700;cursor:pointer}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+@media (prefers-color-scheme:dark){.btn.pri{color:#0b1218}}
+.btn.dng{color:var(--danger)}
+.btn.sm{min-height:38px;font-size:13px;padding:0 10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:0 16px;border-radius:999px;border:2px solid var(--line);background:var(--card);font-weight:700;font-size:16px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--acc-soft);border-color:var(--acc);color:var(--acc)}
+.chip[aria-pressed="true"]::before{content:"✓ "}
+.champ{border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.res{background:var(--acc-soft);color:var(--acc);border-radius:10px;padding:8px 12px;font-weight:700}
+.res.none{background:var(--warn-soft);color:var(--warn)}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.sum{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.sum th,.sum td{padding:6px 4px;text-align:right;border-top:1px solid var(--line);font-size:14px}
+.sum th:first-child,.sum td:first-child{text-align:left}
+.sum thead th{border-top:0;color:var(--muted);font-size:12px}
+.sum tfoot td{font-weight:900;font-size:16px}
+.hint{font-size:12px;color:var(--muted);margin:0}
+.toast{position:fixed;left:16px;right:16px;bottom:max(16px,env(safe-area-inset-bottom));max-width:448px;margin:0 auto;background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 14px}
+.toast[hidden]{display:none}
+.foot2{display:flex;gap:8px;flex-wrap:wrap}
+.foot2 .btn{text-decoration:none}
+[inert]{opacity:.4}
+.need{background:#fbf0d2;color:#9a6a00;border-radius:10px;padding:10px 12px;font-weight:700;font-size:14px;margin-top:10px}
+@media (prefers-color-scheme:dark){.need{background:#37290c;color:#e6b84a}}
+.need[hidden]{display:none}
+
+.seg{display:grid;grid-template-columns:1fr 1fr;border:2px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{min-height:52px;border:0;background:var(--card);font-weight:900;font-size:20px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--navy);color:#fff}
+@media (prefers-color-scheme:dark){.seg button[aria-pressed="true"]{color:#0b1218}}
+.seg small{display:block;font-size:11px;font-weight:400;opacity:.85}
+.big{font-size:22px;min-height:56px}
+.total{display:flex;justify-content:space-between;align-items:baseline;background:var(--acc-soft);color:var(--acc);border-radius:12px;padding:10px 14px;font-weight:900}
+.total b{font-size:24px;font-variant-numeric:tabular-nums}
+.done{background:var(--warn-soft);color:var(--warn);border-radius:10px;padding:10px 12px;font-weight:700;font-size:14px}
+.done[hidden],.need[hidden]{display:none}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="head">
+    <small>ドラム缶　西新井店</small>
+    <h1>売上報告</h1>
+  </header>
+
+  <section class="card" aria-label="基本情報">
+    <div class="two">
+      <label class="f">営業日(朝6時切替)<input class="in" type="date" id="date"></label>
+      <label class="f">入力した人(必須)<select class="sel" id="reporter" required></select></label>
+    </div>
+    <div class="need" id="need" role="alert" hidden>入力した人を選んでください。選ぶまで、下の入力はできません。</div>
+  </section>
+
+  <section aria-label="昼か夜か">
+    <div class="seg" role="group" aria-label="区分">
+      <button type="button" id="k-昼" data-k="昼" aria-pressed="true">昼<small id="s-昼"></small></button>
+      <button type="button" id="k-夜" data-k="夜" aria-pressed="false">夜<small id="s-夜"></small></button>
+    </div>
+  </section>
+
+  <section class="card" id="form" aria-labelledby="t-form">
+    <h2 id="t-form"><span id="kind-title">昼の報告</span><span>数字だけ入れます(なければ 0)</span></h2>
+    <div class="done" id="done" hidden></div>
+    <div class="two">
+      <label class="f">組数<input class="in big num" id="groups" inputmode="numeric" autocomplete="off"></label>
+      <label class="f">客数<input class="in big num" id="guests" inputmode="numeric" autocomplete="off"></label>
+    </div>
+    <div class="two">
+      <label class="f">現金(円)<input class="in big num" id="cash" inputmode="numeric" autocomplete="off"></label>
+      <label class="f">電子マネー(円)<input class="in big num" id="emoney" inputmode="numeric" autocomplete="off"></label>
+    </div>
+    <div class="total"><span>売上(現金+電子マネー)</span><b id="total">¥0</b></div>
+    <div class="two">
+      <label class="f">レジの誤差<select class="sel" id="gapkind"><option value="none">なし</option><option value="minus">足りない(−)</option><option value="plus">多い(＋)</option></select></label>
+      <label class="f">誤差の金額(円)<input class="in num" id="gapamt" inputmode="numeric" autocomplete="off" disabled></label>
+    </div>
+    <div class="need" id="err" role="alert" hidden></div>
+    <button class="btn pri big" id="send" type="button" disabled>報告する</button>
+    <p class="hint">同じ日・同じ区分をもう一度送ると「訂正」になります。前の内容は消さず、履歴として残ります。直せるのは今日から7日前までです。</p>
+  </section>
+
+  <div class="foot2"><a class="btn sm" href="tablet.html">メニューへ戻る</a> <button class="btn sm" id="logout" type="button">ログアウト</button></div>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="shift/config.js"></script>
+<script src="shift/auth.js"></script>
+<script>
+(function(){
+  var A=Auth.guard('tablet'); if(!A)return;
+  var $=function(i){return document.getElementById(i)};
+  var STAFF=[], reports={'昼':null,'夜':null}, kind='昼', today='', busy=false, dirty=false, day='';
+  var F=['groups','guests','cash','emoney'];
+
+  function pad(n){return n<10?'0'+n:''+n}
+  function yen(n){return '¥'+Number(n).toLocaleString('ja-JP')}
+  function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function nameOf(id){for(var i=0;i<STAFF.length;i++)if(STAFF[i].id===id)return STAFF[i].name;return id||''}
+  function toast(m){var t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(function(){t.hidden=true},3500)}
+  function num(id){var v=$(id).value.trim();return v===''?null:parseInt(v,10)}
+
+  function gapValue(){
+    var k=$('gapkind').value; if(k==='none')return 0;
+    var a=num('gapamt'); if(a==null)return NaN;
+    return k==='minus'?-a:a;
+  }
+  function updateTotal(){var c=num('cash')||0,e=num('emoney')||0;$('total').textContent=yen(c+e)}
+  function lock(){
+    var off=!$('reporter').value;
+    $('need').hidden=!off;
+    ['form'].forEach(function(i){if(off)$(i).setAttribute('inert','');else $(i).removeAttribute('inert')});
+    $('send').disabled=busy||off;
+  }
+  function setForm(r){
+    F.forEach(function(f){$(f).value=r&&r[f]!=null?String(r[f]):''});
+    var g=r&&r.gap?r.gap:0;
+    $('gapkind').value=g<0?'minus':(g>0?'plus':'none');
+    $('gapamt').value=g?String(Math.abs(g)):''; $('gapamt').disabled=!g;
+    dirty=false;updateTotal();
+  }
+  function renderKind(){
+    ['昼','夜'].forEach(function(k){
+      $('k-'+k).setAttribute('aria-pressed',k===kind);
+      $('s-'+k).textContent=reports[k]?'報告済み':'未報告';
+    });
+    $('kind-title').textContent=kind+'の報告';
+    var r=reports[kind],d=$('done');
+    if(r){d.hidden=false;d.textContent=kind+'は報告済みです('+(r.at||'')+' '+nameOf(r.who)+' さん'+(r.status==='要確認'?'・要確認':'')+')。内容を変えて送ると訂正になります。';$('send').textContent='訂正して送る'}
+    else{d.hidden=true;$('send').textContent='報告する'}
+    setForm(r);
+    $('err').hidden=true;
+  }
+  function load(){
+    return Auth.call('sales.today',{bday:day.replace(/-/g,'/')},A.token).then(function(r){
+      if(!r.ok){if(!Auth.expired(r))toast(r.message||'読み込めませんでした');return}
+      reports=r.data.reports;renderKind();lock();
+    });
+  }
+  function fail(msg){$('err').textContent=msg;$('err').hidden=false}
+
+  function send(){
+    if(busy)return;
+    var v={groups:num('groups'),guests:num('guests'),cash:num('cash'),emoney:num('emoney'),gap:gapValue()};
+    var names={groups:'組数',guests:'客数',cash:'現金',emoney:'電子マネー'};
+    for(var i=0;i<F.length;i++)if(v[F[i]]==null){fail(names[F[i]]+'を入れてください(なければ 0)');return}
+    if(isNaN(v.gap)){fail('誤差の金額を入れてください');return}
+    if(v.groups>v.guests){fail('組数が客数より多くなっています。入力を確認してください');return}
+    var rep=reports[kind];
+    var msg=kind+'の売上 '+yen(v.cash+v.emoney)+'(組'+v.groups+'・客'+v.guests+')を'+(rep?'訂正して送ります。':'報告します。')+'よろしいですか?';
+    if(!confirm(msg))return;
+    $('err').hidden=true;busy=true;lock();var label=$('send').textContent;$('send').textContent='送信中…';
+    Auth.call('sales.submit',{bday:day.replace(/-/g,'/'),kind:kind,groups:v.groups,guests:v.guests,cash:v.cash,emoney:v.emoney,gap:v.gap,
+      reporter:$('reporter').value,requestId:'s'+Date.now()+Math.random().toString(36).slice(2,8)},A.token).then(function(r){
+      busy=false;$('send').textContent=label;
+      if(!r.ok){if(!Auth.expired(r))fail(r.message||'送れませんでした。もう一度お試しください。');lock();return}
+      toast(r.data.unchanged?'変更はありませんでした':(r.data.corrected?'訂正しました':'報告しました')+'(売上 '+yen(r.data.sales||0)+')');
+      return load();
+    });
+  }
+
+  document.addEventListener('input',function(e){
+    var t=e.target;
+    if(t.classList.contains('num')){var c=t.value.replace(/[^0-9]/g,'');if(c!==t.value)t.value=c;dirty=true;updateTotal()}
+  });
+  $('gapkind').onchange=function(){$('gapamt').disabled=this.value==='none';if(this.value==='none')$('gapamt').value='';dirty=true};
+  $('reporter').onchange=lock;
+  ['昼','夜'].forEach(function(k){$('k-'+k).onclick=function(){
+    if(k===kind)return;
+    if(dirty&&!confirm('入力中の内容は消えます。'+k+'に切り替えますか?'))return;
+    kind=k;renderKind();lock();
+  }});
+  $('date').onchange=function(){
+    if(!this.value)return;
+    if(dirty&&!confirm('入力中の内容は消えます。別の日を開きますか?')){this.value=day;return}
+    day=this.value;load();
+  };
+  $('send').onclick=send;
+  $('logout').onclick=function(){if(dirty&&!confirm('入力中の内容は消えます。ログアウトしますか?'))return;Auth.logout();location.href=Auth.urls.login};
+  window.addEventListener('beforeunload',function(e){if(dirty){e.preventDefault();e.returnValue=''}});
+
+  Auth.call('attendance.today',{},A.token).then(function(r){
+    if(!r.ok){if(!Auth.expired(r))toast(r.message||'読み込めませんでした');return}
+    STAFF=r.data.staff;
+    $('reporter').innerHTML='<option value="">選んでください</option>'+STAFF.map(function(p){return '<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>'}).join('');
+    var m=/^(\d{4})\/(\d{2})\/(\d{2})$/.exec(r.data.bday);
+    day=today=m[1]+'-'+m[2]+'-'+m[3];
+    var mn=new Date(Date.UTC(+m[1],+m[2]-1,+m[3])-7*86400000);
+    $('date').value=day;$('date').max=today;$('date').min=mn.getUTCFullYear()+'-'+pad(mn.getUTCMonth()+1)+'-'+pad(mn.getUTCDate());
+    return load();
+  });
+  lock();
+})();
+</script>
+</body>
+</html>
