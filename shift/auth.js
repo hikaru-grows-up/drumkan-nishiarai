@@ -8,8 +8,8 @@
   // auth.js の置き場所を基準に、ログイン画面・管理者トップ・シフト提出の場所を決める。
   // (どのフォルダのページから呼んでも、同じ場所に飛べる)
   var BASE = (document.currentScript && document.currentScript.src) || location.href;
-  var URLS = { login: new URL('index.html', BASE).href, top: new URL('../index.html', BASE).href, submit: new URL('submit.html', BASE).href };
-  function home(role) { return role === 'admin' ? URLS.top : URLS.submit; }
+  var URLS = { login: new URL('index.html', BASE).href, top: new URL('../index.html', BASE).href, submit: new URL('submit.html', BASE).href, tablet: new URL('../tablet.html', BASE).href };
+  function home(role) { return role === 'admin' ? URLS.top : (role === 'tablet' ? URLS.tablet : URLS.submit); }
   // お店の名簿は staff.local.js(このPCだけ)にある。無ければダミー名簿で動く。
   var L = root.STAFF_LOCAL;
   var base = L ? L.users : [
@@ -37,7 +37,7 @@
       var d = r.data;
       // 管理者かどうかは、GAS側の名簿の「権限」で決まる(ここでは受け取るだけ)
       var s = { id: ids.fromGas(d.id), gasId: d.id, name: d.name,
-        role: d.role === 'admin' ? 'admin' : 'user', exp: d.exp, token: d.token };
+        role: d.role === 'admin' ? 'admin' : (d.role === 'tablet' ? 'tablet' : 'user'), exp: d.exp, token: d.token };
       sessionStorage.setItem(SKEY, JSON.stringify(s));
       return { ok: true, session: s };
     });
@@ -66,6 +66,8 @@
     if (!s) { location.replace(URLS.login); return null; }
     // 管理者ページを権限のない人が開いたら、その人の入口(シフト提出)へ戻す
     if (role === 'admin' && s.role !== 'admin') { location.replace(home(s.role)); return null; }
+    // シフト提出は店舗タブレットでは使えない
+    if (role === 'user' && s.role === 'tablet') { location.replace(home(s.role)); return null; }
     call('auth.me', {}, s.token).then(function (r) {
       if (!r.ok && (r.error === 'unauthorized' || r.error === 'forbidden')) { logout(); location.replace(URLS.login); }
     });
