@@ -21,6 +21,9 @@
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
   function fmt(m) { return pad(Math.floor(m / 60)) + ':' + pad(m % 60); }
   function fmtRange(s, e) { return fmt(s) + '〜' + fmt(e); }
+  // 紙のシフト表用の短い書き方: 18:00→「18」、21:30→「21.5」(25時=翌1時もそのまま)
+  function fmtShort(m) { return String(Math.round(m / 60 * 100) / 100); }
+  function fmtRangeShort(s, e) { return fmtShort(s) + '-' + fmtShort(e); }
   // 自由記入を分に変換。「18」「18:30」「18時30分」「21.5」「２５」などを受け付ける。0:00〜30:00まで。
   function parseTime(t) {
     if (t == null) return null;
@@ -184,13 +187,12 @@
   function getAck(ym, half) { return get(AKEY, {})[key(ym, half)] || {}; }
   function saveAck(ym, half, ack) { var o = get(AKEY, {}); o[key(ym, half)] = ack; put(AKEY, o); }
   // PDFのファイル名はシステムが決める(オーナーが自由に付けない)
-  function pdfName(ym, half, now) {
-    now = now || new Date();
-    return 'ドラム缶西新井店_シフト_' + ym + '_' + (half === '1' ? '前半' : '後半') + '_' +
-      now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) + '-' + pad(now.getHours()) + pad(now.getMinutes());
+  // これまでのシフト表のファイル名に合わせる(例: 202612前半シフト表)
+  function pdfName(ym, half) {
+    return ym.slice(0, 4) + ym.slice(5, 7) + (half === '1' ? '前半' : '後半') + 'シフト表';
   }
 
-  var api = { ids: ids, importPeriod: importPeriod, exportPeriod: exportPeriod, clearLocal: clearLocal, PRESETS: PRESETS, DEFAULT_RULES: DEFAULT_RULES, pad: pad, fmt: fmt, fmtRange: fmtRange, parseTime: parseTime,
+  var api = { ids: ids, importPeriod: importPeriod, exportPeriod: exportPeriod, clearLocal: clearLocal, PRESETS: PRESETS, DEFAULT_RULES: DEFAULT_RULES, pad: pad, fmt: fmt, fmtRange: fmtRange, fmtShort: fmtShort, fmtRangeShort: fmtRangeShort, parseTime: parseTime,
     period: period, defaultPeriod: defaultPeriod, weekday: weekday, wd: wd, submit: submit, get: getSub, list: list,
     clearPeriod: clearPeriod, getShift: getShift, saveShift: saveShift, syncShift: syncShift, applyBackup: applyBackup, entryStatus: entryStatus, active: active, getRules: getRules, saveRules: saveRules, closeFor: closeFor, judge: judge, pdfName: pdfName,
     signature: signature, getAck: getAck, saveAck: saveAck };

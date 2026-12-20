@@ -86,11 +86,11 @@ tr.dtl td{background:color-mix(in srgb,var(--navy) 5%,transparent);padding:14px}
   body{background:#fff;color:#000}
   .wrap>*:not(.print-only){display:none!important}
   .print-only{display:block}
-  .print-only h1{font-size:18px;margin:0 0 8px}
-  .print-only table{width:100%;border-collapse:collapse;font-size:11px}
-  .print-only th,.print-only td{border:1px solid #444;padding:3px 5px;vertical-align:top;text-align:left}
-  .print-only th{background:#eee}
-  .print-only .ng{font-weight:700}
+  .print-only{font-family:Arial,"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif}
+  .print-only table{width:100%;border-collapse:collapse;table-layout:fixed}
+  .print-only th,.print-only td{border:1px solid #000;padding:0 2px;height:31px;text-align:center;vertical-align:middle;font-size:12px;font-weight:400;white-space:nowrap;line-height:1.15}
+  .print-only th.nm,.print-only td.nm{width:88px;text-align:right;font-size:14px;padding-right:6px;overflow:hidden}
+  .print-only .sat{color:#0000ff}.print-only .sun{color:#ea4335}
 }
 </style>
 <link rel="stylesheet" href="theme.css">
@@ -249,6 +249,7 @@ tr.dtl td{background:color-mix(in srgb,var(--navy) 5%,transparent);padding:14px}
     });
   }
   function entries(d){return D.active(fix[d])}
+  function entriesAll(days){var o={};days.forEach(function(d){entries(d).forEach(function(x){o[x.id]=1})});return Object.keys(o)}
 
   // その日の状態: ng=NG / warn=要確認 / ok=OK
   function state(d,close){
@@ -365,12 +366,18 @@ showErr('');persist();render();return}
   // PDF: シフトの印刷用表を作り、ファイル名(タイトル)を決めて印刷画面を開く
   $('pdf').onclick=function(){
     var ym=$('ym').value,half=$('half').value,pr=D.period(ym,half),name=D.pdfName(ym,half);
-    var h='<h1>ドラム缶 西新井店 シフト '+ym.slice(0,4)+'年'+(+ym.slice(5,7))+'月 '+(half==='1'?'前半':'後半')+'</h1><table><thead><tr><th>日</th><th>閉店</th><th>シフト</th><th>判定</th></tr></thead><tbody>';
-    for(var d=pr.from;d<=pr.to;d++){
-      var close=D.closeFor(ym,d,rules), fx=entries(d).slice().sort(function(a,b){return a.s-b.s}), s=state(d,close), t;
-      if(s.st==='ng')t='NG: '+s.j.bad.join('・')+(s.j.lunchOver.length?'('+s.j.lunchOver.map(function(o){return nm(o.a)+'×'+nm(o.b)+' '+D.fmtRange(o.s,o.e)}).join('、')+')':''); else if(s.st==='warn')t='要確認: '+s.j.overlaps.map(function(o){return '重なり '+nm(o.a)+'×'+nm(o.b)+' '+D.fmtRange(o.s,o.e)}).concat(s.j.gaps.map(function(g){return '空き '+D.fmtRange(g.s,g.e)})).join('、'); else t='OK'+(s.acked?'(了承済)':'');
-      h+='<tr><td>'+(+ym.slice(5,7))+'/'+d+'('+D.wd(ym,d)+')</td><td>'+D.fmt(close)+'</td><td>'+fx.map(function(x){return esc(nm(x.id))+' '+D.fmtRange(x.s,x.e)}).join('、 ')+'</td><td class="'+(s.st==='ok'?'':'ng')+'">'+esc(t)+'</td></tr>';
-    }
+    var mo=(+ym.slice(5,7)), days=[]; for(var d=pr.from;d<=pr.to;d++)days.push(d);
+    // 行 = この期間にシフトが入っている人だけ(名簿順)、列 = 日付
+    var ids=entriesAll(days), rows=everyone.filter(function(u){return ids.indexOf(u.id)>=0});
+    ids.forEach(function(id){if(!rows.some(function(u){return u.id===id}))rows.push({id:id,name:nm(id)})});
+    var cls=function(d){var w=D.wd(ym,d);return w==='日'?' class="sun"':(w==='土'?' class="sat"':'')};
+    var h='<table><thead><tr><th class="nm" style="font-size:14px">'+mo+'月</th>'+days.map(function(d){return '<th'+cls(d)+'>'+d+'日</th>'}).join('')+'</tr>'
+      +'<tr><th class="nm" style="font-size:14px">'+(half==='1'?'前半':'後半')+'</th>'+days.map(function(d){return '<th'+cls(d)+'>'+D.wd(ym,d)+'</th>'}).join('')+'</tr></thead><tbody>';
+    rows.forEach(function(u){
+      h+='<tr><td class="nm">'+esc(u.name)+'</td>'+days.map(function(d){
+        var mine=entries(d).filter(function(x){return x.id===u.id}).sort(function(a,b){return a.s-b.s});
+        return '<td>'+mine.map(function(x){return D.fmtRangeShort(x.s,x.e)}).join('<br>')+'</td>'}).join('')+'</tr>';
+    });
     $('print').innerHTML=h+'</tbody></table>';
     var old=document.title; document.title=name; // 印刷画面の「保存名」の初期値になる
     window.print();
