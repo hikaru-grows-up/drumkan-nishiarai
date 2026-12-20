@@ -8,20 +8,20 @@
 <style>
 .scroll{overflow-x:auto}
 [hidden]{display:none !important}
-table.t{width:100%;border-collapse:collapse;min-width:620px;font-variant-numeric:tabular-nums}
+table.t{width:100%;border-collapse:collapse;min-width:420px;font-variant-numeric:tabular-nums}
 table.t th,table.t td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;white-space:nowrap}
 table.t th{font-size:13px;color:var(--muted)}
 table.t td.r,table.t th.r{text-align:right}
 table.t tfoot td{font-weight:700;border-top:2px solid var(--line)}
-.tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700;background:var(--warn-soft);color:var(--warn)}
 .nav{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
 </style>
+<link rel="stylesheet" href="theme.css">
 </head>
 <body>
 <main class="wrap wide">
   <header class="head">
     <div><small>ドラム缶　西新井店</small><h1>ドリンクの閲覧(店長用)</h1></div>
-    <div class="who"><span id="who"></span><br><button class="btn sm" id="logout">ログアウト</button></div>
+    <div class="hr"><a class="back" href="../index.html">◀ 管理者メニュー</a><div class="who"><span id="who"></span><br><button class="btn sm" id="logout">ログアウト</button></div></div>
   </header>
 
   <section class="card">
@@ -30,9 +30,6 @@ table.t tfoot td{font-weight:700;border-top:2px solid var(--line)}
       <label class="f" style="flex:1;min-width:160px">対象月<input class="in" type="month" id="ym"></label>
       <button class="btn" id="next" type="button" aria-label="次の月">▶</button>
     </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <a class="btn" href="../index.html">管理メニューへ</a>
-    </div>
     <div class="msg err" id="err" role="alert" hidden></div>
     <p class="hint" id="loading" aria-live="polite"></p>
   </section>
@@ -40,12 +37,11 @@ table.t tfoot td{font-weight:700;border-top:2px solid var(--line)}
   <section class="card">
     <h2>人ごとの還元額(給与明細の「その他手当1」)</h2>
     <div class="scroll"><table class="t" id="tot"></table></div>
-    <p class="hint">シャンパンは、売上の10%を担当した人数で割り、率は小数第1位まで切り捨て、円未満も切り捨てです。</p>
-  </section>
-
-  <section class="card">
-    <h2>記録の一覧</h2>
-    <div class="scroll"><table class="t" id="rows"></table></div>
+    <div class="hint"><b class="t">シャンパンの計算</b>
+      <ul>
+        <li>売上の10%を、担当した人数で割ります。</li>
+        <li>率は小数第1位まで切り捨て、円未満も切り捨てです。</li>
+      </ul></div>
   </section>
 </main>
 
@@ -58,7 +54,6 @@ table.t tfoot td{font-weight:700;border-top:2px solid var(--line)}
   function pad(n){return n<10?'0'+n:''+n}
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
   function yen(n){return '¥'+Number(n).toLocaleString('ja-JP')}
-  var KIND={D:'スタッフドリンク',S:'スタッフショット'};
   $('who').textContent=S.name+'(管理者)';
   $('logout').onclick=function(){Auth.logout();location.href=Auth.urls.login};
   var b=new Date(Date.now()-6*3600000); $('ym').value=b.getFullYear()+'-'+pad(b.getMonth()+1);
@@ -85,10 +80,6 @@ table.t tfoot td{font-weight:700;border-top:2px solid var(--line)}
         return '<tr><td>'+esc(t.name)+'</td><td class="r">'+yen(t.d)+'</td><td class="r">'+yen(t.s)+'</td><td class="r">'+yen(t.champ)+'</td><td class="r"><b>'+yen(t.total)+'</b></td></tr>'}).join('')
         :'<tr><td colspan="5" class="hint">この月の記録はありません</td></tr>')+'</tbody>'+
       (d.totals.length?'<tfoot><tr><td>合計</td><td class="r">'+yen(a.d)+'</td><td class="r">'+yen(a.s)+'</td><td class="r">'+yen(a.champ)+'</td><td class="r">'+yen(a.total)+'</td></tr></tfoot>':'');
-    $('rows').innerHTML='<thead><tr><th>営業日</th><th>区分</th><th>銘柄</th><th class="r">数量</th><th class="r">売上</th><th>担当者</th><th class="r">還元額</th><th>集計担当</th><th>状態</th></tr></thead><tbody>'+
-      (d.rows.length?d.rows.map(function(r){
-        return '<tr><td>'+esc(r.bday)+'</td><td>'+esc(KIND[r.kind]||r.kind)+'</td><td>'+esc(r.brand)+'</td><td class="r">'+r.qty+'</td><td class="r">'+yen(r.sales)+'</td><td>'+esc(r.names.join('・'))+'</td><td class="r">'+yen(r.payout)+'</td><td>'+esc(r.tantouName)+'</td><td>'+(r.status==='有効'?'':'<span class="tag">'+esc(r.status)+'</span>')+'</td></tr>'}).join('')
-        :'<tr><td colspan="9" class="hint">この月の記録はありません</td></tr>')+'</tbody>';
   }
   $('prev').onclick=function(){shift(-1)};
   $('next').onclick=function(){shift(1)};

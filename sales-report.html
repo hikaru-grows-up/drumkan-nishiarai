@@ -84,6 +84,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
 .sum td.k,.sum th.k{text-align:left}
 .sync{font-size:13px;font-weight:700;color:var(--warn)}.sync[hidden]{display:none}
 </style>
+<link rel="stylesheet" href="shift/theme.css">
 </head>
 <body>
 <main class="wrap">
@@ -149,6 +150,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
 
   <section class="card" aria-label="送信">
     <div class="need" id="err" role="alert" hidden></div>
+    <label class="f" id="reasonbox" hidden>理由(書きたいときだけ)<input class="in" id="reason" maxlength="100" autocomplete="off"></label>
     <div class="sync" id="sync" role="status" hidden></div>
     <button class="btn pri big" id="send" type="button" disabled>報告する</button>
   </section>
@@ -163,7 +165,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
 (function(){
   var A=Auth.guard('tablet'); if(!A)return;
   var $=function(i){return document.getElementById(i)};
-  var STAFF=[], reports={'昼':null,'夜':null}, today='', day='', dirty=false, sending=0, loadSeq=0, started=false, ready=false;
+  var ADMIN=A.role==='admin', STAFF=[], reports={'昼':null,'夜':null}, today='', day='', dirty=false, sending=0, loadSeq=0, started=false, ready=false;
   var F=['groups','guests','cash','emoney'], NAMES={groups:'組数',guests:'客数',cash:'現金',emoney:'電子マネー'};
   var KS=[{k:'昼',p:'d'},{k:'夜',p:'n'}], FRESH_MS=3*3600*1000;
 
@@ -234,7 +236,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
       if(!r.ok){if(!meta.cached){if(!Auth.expired(r))toast(r.message||'読み込めませんでした');ready=true;lock()}return}
       if(dirty||sending>0||Auth.pending()>0){ready=true;lock();return}
       reports=r.data.reports;ready=true;setAll();lock();
-    });
+    },{skipCached:ADMIN}); // 管理者の修正は、常に最新を読んでから
   }
 
   function send(){
@@ -265,12 +267,14 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
       reports[j.k]={groups:j.v.groups,guests:j.v.guests,cash:j.v.cash,emoney:j.v.emoney,gap:j.gap,who:rep,at:'送信中',status:'有効'};
       sending++;
       Auth.send('sales.submit',{bday:day.replace(/-/g,'/'),kind:j.k,groups:j.v.groups,guests:j.v.guests,cash:j.v.cash,emoney:j.v.emoney,gap:j.gap,
-        reporter:rep,requestId:'s'+Date.now()+Math.random().toString(36).slice(2,8)},{
+        reporter:rep,reason:ADMIN?$('reason').value.trim():undefined,requestId:'s'+Date.now()+Math.random().toString(36).slice(2,8)},{
         ok:function(d){sending--;if(!failed&&!sending)toast(d.unchanged?'変更はありませんでした':'送りました(売上 '+yen(d.sales||0)+')')},
         err:function(r){sending--;failed=true;dirty=false;fail(j.k+': '+(r.message||'送れませんでした。もう一度お試しください。'));lock()}
       });
     });
     dirty=false;renderKinds();lock();renderSync();
+    if(ADMIN)$('reason').value='';
+    else Auth.cachePut('sales.today',{bday:day.replace(/-/g,'/')},{bday:day.replace(/-/g,'/'),today:today.replace(/-/g,'/'),reports:reports}); // 開き直したとき、送った内容がすぐ出る
     toast('送りました(裏で記録しています)');
   }
 
@@ -287,6 +291,8 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
   $('send').onclick=send;
   $('logout').onclick=function(){if((dirty||Auth.pending())&&!confirm('入力中(または送れていない)の内容があります。ログアウトしますか?'))return;Auth.logout();location.href=Auth.urls.login};
   window.addEventListener('beforeunload',function(e){if(dirty){e.preventDefault();e.returnValue=''}});
+  function adminBar(foot){var b=document.createElement('div');b.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:12px';b.innerHTML='<a href="'+Auth.urls.top+'" style="display:inline-flex;align-items:center;min-height:48px;padding:0 18px;font-size:16px;font-weight:800;text-decoration:none;border-radius:12px;background:var(--navy);color:#fff">◀ 管理者メニュー</a><button type="button" id="logout2" style="font:inherit;font-size:14px;min-height:48px;padding:0 16px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--muted);cursor:pointer">ログアウト</button>';var m=document.querySelector('main');m.insertBefore(b,m.firstChild);foot.hidden=true;document.getElementById('logout2').onclick=function(){document.getElementById('logout').onclick()}}
+  if(ADMIN){$('reasonbox').hidden=false;adminBar(document.querySelector('.foot2'))}
   Auth.onQueue(function(n){renderSync();lock();if(n===0&&!dirty){sending=0;load()}});
 
   // スタッフ一覧・営業日(出退勤データ)。前回の分があればすぐ出して、最新で差し替える
@@ -296,7 +302,8 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
     if(stale){if(!started)renderTop();return}
     var m=/^(\d{4})\/(\d{2})\/(\d{2})$/.exec(d.bday),nd=m[1]+'-'+m[2]+'-'+m[3];
     var mn=new Date(Date.UTC(+m[1],+m[2]-1,+m[3])-7*86400000);
-    $('date').max=nd;$('date').min=mn.getUTCFullYear()+'-'+pad(mn.getUTCMonth()+1)+'-'+pad(mn.getUTCDate());
+    $('date').max=nd;
+    if(ADMIN)$('date').removeAttribute('min');else $('date').min=mn.getUTCFullYear()+'-'+pad(mn.getUTCMonth()+1)+'-'+pad(mn.getUTCDate()); // 管理者は何日前でも直せる
     if(!started){started=true;day=today=nd;renderTop();load();return}
     if(nd!==today&&!dirty){day=today=nd;renderTop();load();return} // 朝6時をまたいで日が替わった
     renderTop();renderKinds();

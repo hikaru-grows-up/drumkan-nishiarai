@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ドラム缶 シフト提出</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="theme.css">
 </head>
 <body>
 <main class="wrap">
   <header class="head">
     <div><small>ドラム缶　西新井店</small><h1>シフト提出</h1></div>
-    <div class="who"><span id="who"></span><br><button class="btn sm" id="logout">ログアウト</button></div>
+    <div class="hr"><a class="back" id="to-admin" hidden>◀ 管理者メニュー</a><div class="who"><span id="who"></span><br><button class="btn sm" id="logout">ログアウト</button></div></div>
   </header>
 
   <section class="card">
@@ -19,7 +20,14 @@
       <label class="f">期間<select class="sel" id="half"><option value="1">前半(1〜15日)</option><option value="2">後半(16日〜末)</option></select></label>
     </div>
     <div class="msg ok" id="status" hidden></div>
-    <p class="hint">出られる日に、開始と終了の時刻を書きます。「18」「21:30」「25」(=翌1時)のように自由に書けます。下のボタンで、よくある時間帯をかんたんに入れることもできます。何も入れない日は「出られない」として扱います。再提出すると、最新の内容だけが有効になります。</p>
+    <div class="hint">
+      <ul>
+        <li>出られる日に、開始と終了の時刻を書きます。</li>
+        <li>「18」「21:30」「25」(=翌1時)のように、自由に書けます。</li>
+        <li>下のボタンで、よくある時間帯をかんたんに入れることもできます。</li>
+        <li>何も入れない日は、「出られない」として扱います。</li>
+        <li>再提出すると、最新の内容だけが有効になります。</li>
+      </ul></div>
   </section>
 
   <section class="card" id="days" aria-label="日ごとの希望"></section>
@@ -27,7 +35,6 @@
   <div class="card">
     <div class="msg err" id="err" role="alert" hidden></div>
     <button class="btn pri" id="send">この内容で提出する</button>
-    <a class="btn" id="to-admin" hidden>管理メニューへ</a>
   </div>
 </main>
 <div class="msg ok" id="toast" role="status" style="position:fixed;left:16px;right:16px;bottom:16px;max-width:488px;margin:0 auto" hidden></div>

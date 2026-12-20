@@ -40,12 +40,13 @@ table.sales td small{display:block;color:var(--muted);font-size:12px}
   .linkbtn{color:#000;text-decoration:none}
 }
 </style>
+<link rel="stylesheet" href="theme.css">
 </head>
 <body>
 <main class="wrap wide">
   <header class="head noprint">
     <div><small>ドラム缶　西新井店</small><h1>売上の閲覧(店長用)</h1></div>
-    <div class="who"><span id="who"></span><br><button class="btn sm" id="logout">ログアウト</button></div>
+    <div class="hr"><a class="back" href="../index.html">◀ 管理者メニュー</a><div class="who"><span id="who"></span><br><button class="btn sm" id="logout">ログアウト</button></div></div>
   </header>
 
   <div class="print-only" id="ph"></div>
@@ -67,8 +68,8 @@ table.sales td small{display:block;color:var(--muted);font-size:12px}
     <p class="hint" id="range" aria-live="polite"></p>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn pri" id="pdf" type="button" disabled>この画面をPDFにする</button>
+      <button class="btn pri" id="xlsx" type="button" disabled>この画面をExcelにする</button>
       <a class="btn" href="admin.html">シフト管理へ</a>
-      <a class="btn" href="../index.html">管理メニューへ</a>
     </div>
     <div class="msg err" id="err" role="alert" hidden></div>
     <p class="hint" id="loading" aria-live="polite"></p>
@@ -77,7 +78,12 @@ table.sales td small{display:block;color:var(--muted);font-size:12px}
   <section class="card">
     <h2>まとめ</h2>
     <div class="cards" id="kpi"></div>
-    <p class="hint">売上 = 現金 + 電子マネー。客単価 = 売上 ÷ 客数(円未満切り捨て)。数字が読み取れなかった日(要確認)は、合計に入れていません。</p>
+    <div class="hint">
+      <ul>
+        <li>売上 = 現金 + 電子マネー</li>
+        <li>客単価 = 売上 ÷ 客数(円未満切り捨て)</li>
+        <li>数字が読み取れなかった日(要確認)は、合計に入れていません。</li>
+      </ul></div>
   </section>
 
   <section class="card" id="year-card" hidden>
@@ -93,16 +99,27 @@ table.sales td small{display:block;color:var(--muted);font-size:12px}
   <section class="card" id="chk-card" hidden>
     <h2>要確認</h2>
     <ul class="chk-list" id="chk"></ul>
-    <p class="hint">元データの入力ミスなどで、数字を確かめる必要がある行です。スプレッドシートの「売上報告」を直せば、ここにも反映されます。</p>
+    <div class="hint">
+      <ul>
+        <li>元データの入力ミスなどで、数字を確かめる必要がある行です。</li>
+        <li>スプレッドシートの「売上報告」を直せば、ここにも反映されます。</li>
+      </ul></div>
   </section>
-  <p class="hint noprint">PDFは、ブラウザの印刷画面で「PDFに保存」を選びます。ファイル名は、期間と出力日時から自動で付きます。Googleドライブへの自動保存は、これから作ります。</p>
+  <div class="hint noprint">
+    <ul>
+      <li>PDFは、ブラウザの印刷画面で「PDFに保存」を選びます。</li>
+      <li>Excelは、ボタンを押すと、そのままダウンロードされます。日ごとの表が必ず付き、複数月のときは月ごと(3年以上は年ごとも)が付きます。</li>
+      <li>ファイル名は、期間と出力日時から自動で付きます。</li>
+      <li>Googleドライブへの自動保存は、これから作ります。</li>
+    </ul></div>
 </main>
 <script src="config.js"></script>
 <script src="auth.js"></script>
+<script src="xlsx.js"></script>
 <script>
 (function(){
   var S=Auth.guard('admin'); if(!S)return;
-  var $=function(i){return document.getElementById(i)}, seq=0, span=1, view=null;
+  var $=function(i){return document.getElementById(i)}, seq=0, span=1, view=null, xl=null;
   var LABEL={1:'1ヶ月',3:'3ヶ月',6:'半年',12:'1年',36:'3年',60:'5年'};
   $('who').textContent=S.name+'(管理者)';
   $('logout').onclick=function(){Auth.logout();location.href=Auth.urls.login};
@@ -129,14 +146,14 @@ table.sales td small{display:block;color:var(--muted);font-size:12px}
   function load(){
     var r0=range(), my=++seq, err=$('err'); err.hidden=true; if(!r0)return;
     $('range').textContent=span===1?jp(r0.to):jp(r0.from)+'〜'+jp(r0.to);
-    $('loading').textContent='読み込み中…'; $('pdf').disabled=true;
+    $('loading').textContent='読み込み中…'; $('pdf').disabled=true; $('xlsx').disabled=true;
     ['tbl','ytbl','kpi','chk','ph'].forEach(function(i){$(i).innerHTML=''}); $('chk-card').hidden=true; $('year-card').hidden=true;
     Auth.call('sales.list',{from:r0.from,to:r0.to},S.token).then(function(r){
       if(my!==seq)return;                    // 期間を切り替えた後に返ってきた古い返事は捨てる
       $('loading').textContent='';
       if(Auth.expired(r))return;
       if(!r.ok){err.textContent=(r.message||'読み込めませんでした。')+' 期間を選び直すと、読み込み直します。';err.hidden=false;return}
-      view={from:r0.from,to:r0.to,span:span}; render(r0,r.data.rows); $('pdf').disabled=false;
+      view={from:r0.from,to:r0.to,span:span}; render(r0,r.data.rows); $('pdf').disabled=false; $('xlsx').disabled=false;
     });
   }
 
@@ -200,12 +217,27 @@ table.sales td small{display:block;color:var(--muted);font-size:12px}
     }
     var nm=0; for(var k in months) if(months[k].days) nm++;
     var avg=tot.days?Math.floor(tot.sales/tot.days):0, per=tot.guests?Math.floor(tot.sales/tot.guests):0;
-    var cards=[['売上合計','¥'+yen(tot.sales),'現金 '+yen(tot.cash)+' / 電子マネー '+yen(tot.emoney)],
+    var cards=[['売上合計','¥'+yen(tot.sales),'現金 '+yen(tot.cash)+'<br>電子マネー '+yen(tot.emoney)],
       ['営業日数',tot.days+'日','1日平均 ¥'+yen(avg)]];
     if(span>1)cards.push(['月平均','¥'+yen(nm?Math.floor(tot.sales/nm):0),nm+'か月分のデータ']);
     cards.push(['客数',yen(tot.guests)+'人',yen(tot.groups)+'組'],['客単価','¥'+yen(per),''],['要確認',tot.warn+'日','']);
     $('kpi').innerHTML=cards.map(function(c){return '<div class="kpi"><small>'+c[0]+'</small><b>'+c[1]+'</b><em>'+c[2]+'</em></div>'}).join('');
     $('chk').innerHTML=chk.map(function(t){return '<li>'+t+'</li>'}).join(''); $('chk-card').hidden=!chk.length;
+    // Excel用のデータ(画面と同じ集計。数字が欠けた日は空欄にして「要確認」と書く)
+    xl={days:[],months:null,years:null,tot:tot};
+    order.forEach(function(k){
+      var di=days[k].info, dt=new Date(+k.slice(0,4),+k.slice(5,7)-1,+k.slice(8,10)), w='日月火水木金土'.charAt(dt.getDay()), L=di.L, N=di.N, both=L.ok&&N.ok;
+      xl.days.push({day:k,w:w,l:L.has&&L.ok?L:null,n:N.has&&N.ok?N:null,both:both,s:di.s,guests:di.guests,cash:L.cash+N.cash,emoney:L.emoney+N.emoney,gap:di.g,bad:di.bad});
+    });
+    if(span>1){
+      xl.months=[];var mi0=mi(r0.from),mi1=mi(r0.to);
+      for(var q=mi0;q<=mi1;q++){var mm=months[ymOf(q)];xl.months.push(mm?{ym:mm.ym,t:mm}:{ym:ymOf(q),t:null})}
+      if(span>=36){
+        var ys2={},yo2=[];
+        xl.months.forEach(function(m){if(!m.t)return;var y=m.ym.slice(0,4);var t=ys2[y]||(ys2[y]={y:y,sales:0,days:0,guests:0,n:0},yo2.push(y),ys2[y]);t.sales+=m.t.sales;t.days+=m.t.days;t.guests+=m.t.guests;t.n+=(m.t.days?1:0)});
+        xl.years=yo2.map(function(y){return ys2[y]});
+      }
+    }
     var now=new Date();
     $('ph').innerHTML='<h1 style="font-size:18px;margin:0">ドラム缶 西新井店 売上('+LABEL[span]+')</h1><div>'+(span===1?jp(r0.to):jp(r0.from)+'〜'+jp(r0.to))+' / 出力: '+now.getFullYear()+'/'+pad(now.getMonth()+1)+'/'+pad(now.getDate())+' '+pad(now.getHours())+':'+pad(now.getMinutes())+'</div>';
   }
@@ -216,6 +248,44 @@ table.sales td small{display:block;color:var(--muted);font-size:12px}
     var n=new Date(), stamp=n.getFullYear()+pad(n.getMonth()+1)+pad(n.getDate())+'-'+pad(n.getHours())+pad(n.getMinutes());
     var name='ドラム缶西新井店_売上_'+(view.span===1?view.to:view.from+'〜'+view.to)+'_'+LABEL[view.span]+'_'+stamp;
     var old=document.title; document.title=name; window.print(); setTimeout(function(){document.title=old},500);
+  };
+  // Excel: 日ごとの表は必ず付ける。複数月のときは、月ごと(と3年以上は年ごと)も付ける
+  function sumF(rows,ci,fn){var t=0;rows.forEach(function(r){var c=r[ci];if(typeof c==='number')t+=c});return {f:'SUM('+fn+')',v:t,s:'bnum'}}
+  $('xlsx').onclick=function(){
+    if(!view||!xl)return;
+    var N=function(v){return v==null?null:{v:v,s:'num'}}, sheets=[];
+    var dr=xl.days.map(function(d){return [{v:d.day,s:'date'},d.w,
+      N(d.l?d.l.sales:null),N(d.l?d.l.guests:null),N(d.l?d.l.groups:null),
+      N(d.n?d.n.sales:null),N(d.n?d.n.guests:null),N(d.n?d.n.groups:null),
+      N(d.both?d.s:null),N(d.both?d.guests:null),N(d.both?d.cash:null),N(d.both?d.emoney:null),N(d.gap||null),d.bad?'要確認':null]});
+    var dh=['営業日','曜日','昼 売上','昼 客数','昼 組数','夜 売上','夜 客数','夜 組数','1日の売上','客数','現金','電子マネー','誤差','備考'];
+    var dRows=[dh].concat(dr), last=dRows.length;
+    var colL=function(i){return String.fromCharCode(65+i)};
+    var drow=[{v:'合計',s:'b'},null];
+    for(var ci=2;ci<=12;ci++){var v=0;dr.forEach(function(r){if(r[ci]&&typeof r[ci].v==='number')v+=r[ci].v});drow.push(dr.length?{f:'SUM('+colL(ci)+'2:'+colL(ci)+last+')',v:v,s:'bnum'}:null)}
+    if(dr.length)dRows.push(drow);
+    sheets.push({name:'日ごと',widths:[13,6,11,9,9,11,9,9,12,9,11,11,9,10],rows:dRows});
+    if(xl.months){
+      var mrows=xl.months.map(function(m){var t=m.t,has=t&&t.days;
+        return [jp(m.ym),N(has?t.sales:null),N(has?t.days:null),N(has?Math.floor(t.sales/t.days):null),N(has?t.guests:null),N(has&&t.guests?Math.floor(t.sales/t.guests):null),N(has?t.cash:null),N(has?t.emoney:null),N(t&&t.warn?t.warn:null)]});
+      var mh=['月','売上','営業日数','1日平均','客数','客単価','現金','電子マネー','要確認の日数'], tt=xl.tot, ml=mrows.length+1;
+      var mt=[{v:'合計',s:'b'}];
+      [1,2].forEach(function(ci){var v=0;mrows.forEach(function(r){if(r[ci])v+=r[ci].v});mt.push({f:'SUM('+colL(ci)+'2:'+colL(ci)+ml+')',v:v,s:'bnum'})});
+      mt.push({v:tt.days?Math.floor(tt.sales/tt.days):0,s:'bnum'});
+      [4].forEach(function(ci){var v=0;mrows.forEach(function(r){if(r[ci])v+=r[ci].v});mt.push({f:'SUM('+colL(ci)+'2:'+colL(ci)+ml+')',v:v,s:'bnum'})});
+      mt.push({v:tt.guests?Math.floor(tt.sales/tt.guests):0,s:'bnum'});
+      [6,7,8].forEach(function(ci){var v=0;mrows.forEach(function(r){if(r[ci])v+=r[ci].v});mt.push({f:'SUM('+colL(ci)+'2:'+colL(ci)+ml+')',v:v,s:'bnum'})});
+      sheets.unshift({name:'月ごと',widths:[12,12,10,11,10,10,12,12,13],rows:[mh].concat(mrows,[mt])});
+    }
+    if(xl.years){
+      var yrows=xl.years.map(function(y){return [y.y+'年'+(y.n<12?'('+y.n+'か月分)':''),N(y.sales),N(y.days),N(y.n?Math.floor(y.sales/y.n):null),N(y.guests),N(y.guests?Math.floor(y.sales/y.guests):null)]});
+      sheets.unshift({name:'年ごと',widths:[18,12,10,11,10,10],rows:[['年','売上','営業日数','月平均','客数','客単価']].concat(yrows)});
+    }
+    var n=new Date(), stamp=n.getFullYear()+pad(n.getMonth()+1)+pad(n.getDate())+'-'+pad(n.getHours())+pad(n.getMinutes());
+    var name='ドラム缶西新井店_売上_'+(view.span===1?view.to:view.from+'〜'+view.to)+'_'+LABEL[view.span]+'_'+stamp+'.xlsx';
+    var url=URL.createObjectURL(Xlsx.build(sheets)), a=document.createElement('a');
+    a.href=url;a.download=name;document.body.appendChild(a);a.click();document.body.removeChild(a);
+    setTimeout(function(){URL.revokeObjectURL(url)},2000);
   };
   setSpan(1); load();
 })();

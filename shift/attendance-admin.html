@@ -20,12 +20,13 @@ tr.off td.act{text-decoration:none}
 .linkbtn{border:0;background:none;color:var(--navy);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:6px 4px;min-height:36px}
 .linkbtn.dng{color:var(--danger)}
 </style>
+<link rel="stylesheet" href="theme.css">
 </head>
 <body>
 <main class="wrap wide">
   <header class="head">
     <div><small>ドラム缶　西新井店</small><h1>打刻の確認・修正(店長用)</h1></div>
-    <div class="who"><span id="who"></span><br><button class="btn sm" id="logout">ログアウト</button></div>
+    <div class="hr"><a class="back" href="../index.html">◀ 管理者メニュー</a><div class="who"><span id="who"></span><br><button class="btn sm" id="logout">ログアウト</button></div></div>
   </header>
 
   <section class="card">
@@ -37,7 +38,6 @@ tr.off td.act{text-decoration:none}
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn pri" id="show" type="button">表示する</button>
       <button class="btn" id="addbtn" type="button">押し忘れを追加する</button>
-      <a class="btn" href="../index.html">管理メニューへ</a>
     </div>
     <div class="msg err" id="err" role="alert" hidden></div>
     <p class="hint" id="loading" aria-live="polite"></p>
@@ -58,7 +58,11 @@ tr.off td.act{text-decoration:none}
       <button class="btn pri" id="ed-save" type="button">保存する</button>
       <button class="btn" id="ed-cancel" type="button">やめる</button>
     </div>
-    <p class="hint">元の記録は消えず、「取消」として履歴に残ります。誰がいつ直したかも記録されます。</p>
+    <div class="hint">
+      <ul>
+        <li>元の記録は消えず、「取消」として履歴に残ります。</li>
+        <li>誰がいつ直したかも、記録されます。</li>
+      </ul></div>
   </section>
 
   <section class="card" id="warns" hidden>

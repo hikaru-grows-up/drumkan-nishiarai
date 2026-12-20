@@ -67,6 +67,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
 @media (prefers-color-scheme:dark){.need{background:#37290c;color:#e6b84a}}
 .need[hidden]{display:none}
 </style>
+<link rel="stylesheet" href="shift/theme.css">
 </head>
 <body>
 <main class="wrap">
@@ -101,6 +102,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
   </section>
 
   <section class="card" aria-label="保存">
+    <label class="f" id="reasonbox" hidden>理由(書きたいときだけ)<input class="in" id="reason" maxlength="100" autocomplete="off"></label>
     <p class="hint" id="savestate"></p>
     <button class="btn pri" id="save" type="button" disabled>保存する</button>
   </section>
@@ -117,7 +119,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
   var A=Auth.guard('tablet'); if(!A)return;
   var C=DrinkCalc, $=function(i){return document.getElementById(i)};
   // スタッフ一覧と出勤者(on)は、出退勤のデータ(GAS)から取る
-  var STAFF=[];
+  var STAFF=[], EXTRA=[], ADMIN=A.role==='admin'; // EXTRA: 退職した人(管理者が過去の日を直すときだけ使う)
   var MASTER0=[{name:'アスティ',price:5000},{name:'カフェドパリ',price:6000},{name:'モエ',price:13000},{name:'モエロゼ',price:15000},{name:'モエネクター',price:25000},{name:'オリジナルシャンパン',price:15000}];
   var MK='drum-champ-master-v2', LK='drum-drink-last-members-v1';
   var master=load(MK)||MASTER0, lastMembers=load(LK)||[];
@@ -151,7 +153,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
   // 画面の形 → サーバーの形(還元額は送らない。GAS側で計算し直す)
   function toServer(){
     var cups={};Object.keys(S.cups).forEach(function(id){var c=S.cups[id];if(c.d>0||c.s>0)cups[id]={d:c.d,s:c.s}});
-    return {bday:dayText(),tantou:S.tantou,cups:cups,champ:S.champ.map(function(c){
+    return {bday:dayText(),tantou:S.tantou,reason:ADMIN?$('reason').value.trim():undefined,cups:cups,champ:S.champ.map(function(c){
       return {brand:c.brand==='other'?String(c.name||'').trim():(master[+c.brand]?master[+c.brand].name:''),price:champPrice(c),members:c.members.slice()};
     })};
   }
@@ -161,6 +163,10 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
     ready=false;render(); // その日の保存済みの内容が届くまで、入力は止めておく(上書き防止)
     return Auth.swr('drink.today',{bday:dayText()},A.token,function(r,meta){
       if(v!==loadSeq)return; // 日付を変えたので、前の日の結果は捨てる
+      if(r.ok&&r.data.people){ // 管理者: 退職した人も一覧に加える(過去の記録を消さないため)
+        EXTRA=r.data.people.filter(function(p){return !p.active}).map(function(p){return {id:p.id,name:p.name,on:false,gone:true}});
+        mergeExtra();
+      }
       if(!r.ok){
         if(meta.cached)return;
         if(!Auth.expired(r))toast(r.message||'読み込めませんでした');
@@ -172,8 +178,14 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
       }
       if(S.dirty)return;
       useState(fromServer(r.data));S.dirty=false;saveDraft();got=true;ready=true;render();
-    });
+    },{skipCached:ADMIN}); // 管理者の修正は、常に最新を読んでから(古い内容の上に直さない)
   }
+  function mergeExtra(){
+    var base=STAFF.filter(function(p){return !p.gone}),have={};
+    base.forEach(function(p){have[p.id]=1});
+    STAFF=base.concat(EXTRA.filter(function(e){return !have[e.id]}));
+  }
+  function find(id){for(var i=0;i<STAFF.length;i++)if(STAFF[i].id===id)return STAFF[i];return null}
   function renderState(){
     $('savestate').textContent=sending?'送信中…(画面はそのまま使えます。通信できないときは、つながるまで残ります)':(S.dirty?'⚠ 保存していない変更があります。「保存する」を押してください。':'保存済み(スプレッドシートと同じ内容です)');
     $('save').disabled=sending>0||!S.dirty||!S.tantou||!ready;
@@ -191,7 +203,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
     var rows=STAFF.filter(function(p){return visible(p.id)});
     $('ds-list').innerHTML=rows.map(function(p){
       var c=cup(p.id);
-      return '<div class="row"><div class="nm">'+esc(p.name)+(p.on?'':' <small style="color:var(--muted);font-weight:400">(未出勤)</small>')+'</div>'+
+      return '<div class="row"><div class="nm">'+esc(p.name)+(p.on?'':' <small style="color:var(--muted);font-weight:400">'+(p.gone?'(退職)':'(未出勤)')+'</small>')+'</div>'+
         stepper(p.id,'d','D',c.d)+stepper(p.id,'s','S',c.s)+'</div>';
     }).join('')||'<p class="hint">出勤者がいません。「全員を表示」を押してください。</p>';
     $('ds-all').textContent=S.showAll?'出勤者だけ表示':'全員を表示';
@@ -285,7 +297,8 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
       ok:function(res){
         sending--;
         if(edits===ver){S.dirty=false;saveDraft()} // 送っている間に直していたら、まだ「未保存」のまま
-        Auth.cachePut('drink.today',{bday:day},{bday:day,today:today.replace(/-/g,'/'),tantou:d.tantou,cups:d.cups,champ:d.champ});
+        if(!ADMIN)Auth.cachePut('drink.today',{bday:day},{bday:day,today:today.replace(/-/g,'/'),tantou:d.tantou,cups:d.cups,champ:d.champ});
+        if(ADMIN)$('reason').value='';
         renderState();toast(res.unchanged?'変更はありませんでした':'保存しました');
       },
       err:function(r){
@@ -295,15 +308,18 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
     });
   };
   Auth.onQueue(function(){renderState()});
+  function adminBar(foot){var b=document.createElement('div');b.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:12px';b.innerHTML='<a href="'+Auth.urls.top+'" style="display:inline-flex;align-items:center;min-height:48px;padding:0 18px;font-size:16px;font-weight:800;text-decoration:none;border-radius:12px;background:var(--navy);color:#fff">◀ 管理者メニュー</a><button type="button" id="logout2" style="font:inherit;font-size:14px;min-height:48px;padding:0 16px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--muted);cursor:pointer">ログアウト</button>';var m=document.querySelector('main');m.insertBefore(b,m.firstChild);foot.hidden=true;document.getElementById('logout2').onclick=function(){document.getElementById('logout').onclick()}}
+  if(ADMIN){$('reasonbox').hidden=false;adminBar(document.querySelector('.foot2'))}
 
   // スタッフ一覧・出勤者・営業日(出退勤データ)。前回の分があればすぐ出して、最新で差し替える
   function begin(d,meta){
     var stale=meta.cached&&meta.age>FRESH_MS;
-    STAFF=d.staff.map(function(p){return {id:p.id,name:p.name,on:!stale&&p.k!=='none'}});
+    STAFF=d.staff.map(function(p){return {id:p.id,name:p.name,on:!stale&&p.k!=='none'}});mergeExtra();
     if(stale){ if(!started){renderTop()} return } // 古い分は名前だけ使う。営業日は最新が来てから決める
     var m=/^(\d{4})\/(\d{2})\/(\d{2})$/.exec(d.bday),nd=m[1]+'-'+m[2]+'-'+m[3];
     var mn=new Date(Date.UTC(+m[1],+m[2]-1,+m[3])-7*86400000);
-    $('date').max=nd;$('date').min=mn.getUTCFullYear()+'-'+pad(mn.getUTCMonth()+1)+'-'+pad(mn.getUTCDate());
+    $('date').max=nd;
+    if(ADMIN)$('date').removeAttribute('min');else $('date').min=mn.getUTCFullYear()+'-'+pad(mn.getUTCMonth()+1)+'-'+pad(mn.getUTCDate()); // 管理者は何日前でも直せる
     if(!started){started=true;today=nd;S.date=nd;renderTop();loadDay();return}
     if(nd!==today&&!S.dirty){today=nd;S.date=nd;loadDay();return} // 朝6時をまたいで日が替わった
     render();

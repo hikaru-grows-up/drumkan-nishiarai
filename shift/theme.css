@@ -1,0 +1,61 @@
+/* ドラム缶 西新井店 ホームページ(doramukannishiarai.com)に合わせた共通デザイン。
+   すべてのページの最後に読み込む。色・フォント・ヘッダー・ボタンをここで揃える。 */
+@import url("https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=Playfair+Display:wght@700&display=swap");
+:root,:root{
+  --bg:#eeeeee; --card:#fff; --ink:#1b1b1b; --muted:#666; --line:#dcdcdc;
+  --navy:#1b1b1b; --coral:#ff7f50;
+  --acc:#e2602e; --acc-soft:#fde8de; --warn:#8a5a00; --warn-soft:#fbf0d2; --danger:#c4452c; --danger-soft:#f9e4de;
+  --in:#2e8b57; --in-soft:#e0f2e8; --out:#c4452c; --out-soft:#f9e4de; --brk:#8a5a00; --brk-soft:#fbf0d2;
+  --font:"Zen Maru Gothic","UD Shin Maru Go","Hiragino Maru Gothic ProN","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",Meiryo,system-ui,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#eeeeee; --card:#fff; --ink:#1b1b1b; --muted:#666; --line:#dcdcdc; --navy:#1b1b1b;
+  --acc:#e2602e; --acc-soft:#fde8de; --warn:#8a5a00; --warn-soft:#fbf0d2; --danger:#c4452c; --danger-soft:#f9e4de;
+  --in:#2e8b57; --in-soft:#e0f2e8; --out:#c4452c; --out-soft:#f9e4de; --brk:#8a5a00; --brk-soft:#fbf0d2; color-scheme:light}}
+body,button,input,select,textarea{font-family:var(--font)}
+body{background:var(--bg);color:var(--ink);letter-spacing:.02em}
+:focus-visible{outline:3px solid var(--coral)!important;outline-offset:2px}
+
+/* ヘッダー: 黒地 + ロゴ + コーラルの線 */
+.head,.head:is(*){background:var(--ink)!important;color:#fff!important;border-radius:14px;border-bottom:4px solid var(--coral);position:relative;padding-left:88px!important;min-height:76px}
+.head::before{content:"";position:absolute;left:16px;top:50%;transform:translateY(-50%);width:56px;height:56px;border-radius:50%;background:url("logo.png") center/cover no-repeat;box-shadow:0 0 0 2px #fff}
+.head h1{font-weight:900;letter-spacing:.06em}
+.head small{opacity:.85;font-family:"Playfair Display",var(--font);letter-spacing:.08em}
+.head .btn{color:var(--ink)}
+.head .who{font-size:13px}
+@media (max-width:420px){.head{padding-left:76px!important}.head::before{width:48px;height:48px;left:14px}}
+
+/* カード・見出し */
+.card,.act,.log{border-color:#e2e2e2;border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.card h2,.sec-title{border-left:4px solid var(--coral);padding-left:10px;font-weight:900}
+.card h2{font-size:17px}
+
+/* ボタン */
+.btn{border-radius:10px;border:2px solid var(--ink);background:#fff;color:var(--ink)}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff!important;letter-spacing:.08em}
+.btn.pri:hover:not(:disabled){background:var(--coral);border-color:var(--coral)}
+.btn.dng{border-color:var(--danger)}
+.btn:disabled{opacity:.45}
+.head .btn,.head .back{border-color:#fff}
+.head .back{background:var(--coral)!important;color:#fff!important;border:2px solid #fff;letter-spacing:.04em}
+.big{color:#fff!important}
+.link{border-color:var(--ink)}
+
+/* 入力・選択 */
+.in,.sel,.tin{border-color:#bdbdbd;border-radius:10px}
+.in:focus,.sel:focus,.tin:focus{border-color:var(--coral)!important}
+.seg,.seg button{border-color:var(--ink)}
+.seg{border:2px solid var(--ink)}
+.seg button[aria-pressed="true"],.span button[aria-pressed="true"]{background:var(--ink)!important;color:#fff!important;border-color:var(--ink)!important}
+.chip[aria-pressed="true"]{background:var(--acc-soft);border-color:var(--coral);color:#a33f12}
+.toast{background:var(--ink);color:#fff}
+
+/* トップ・タブレットのメニュータイル: 右に矢印 */
+a.tile{border:2px solid var(--ink)!important;border-radius:12px!important;font-weight:900;position:relative;padding-right:44px!important;background:#fff;box-shadow:0 2px 0 rgba(0,0,0,.15)}
+a.tile::after{content:"";position:absolute;right:20px;top:50%;width:9px;height:9px;border-top:3px solid var(--coral);border-right:3px solid var(--coral);transform:translateY(-50%) rotate(45deg);transition:right .3s}
+a.tile:hover::after{right:12px}
+.sales .bar,table.sales .bar{background:var(--coral)}
+table.sales thead th{background:#fff}
+.seg.span{border:0}
+.seg.span button{border:2px solid var(--ink)}

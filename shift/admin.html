@@ -93,12 +93,13 @@ tr.dtl td{background:color-mix(in srgb,var(--navy) 5%,transparent);padding:14px}
   .print-only .ng{font-weight:700}
 }
 </style>
+<link rel="stylesheet" href="theme.css">
 </head>
 <body>
 <main class="wrap wide">
   <header class="head">
     <div><small>ドラム缶　西新井店</small><h1>シフト管理(店長用)</h1></div>
-    <div class="who"><span id="who"></span><br><button class="btn sm" id="logout">ログアウト</button></div>
+    <div class="hr"><a class="back" href="../index.html">◀ 管理者メニュー</a><div class="who"><span id="who"></span><br><button class="btn sm" id="logout">ログアウト</button></div></div>
   </header>
 
   <section class="card">
@@ -115,11 +116,34 @@ tr.dtl td{background:color-mix(in srgb,var(--navy) 5%,transparent);padding:14px}
   <section class="card">
     <h2>シフト</h2>
     <div class="sumrow" id="sum" aria-live="polite"></div>
-    <div class="how"><b>使い方:</b> スタッフの希望は、そのままシフトに載ります。日付をタップすると編集パネルが開き、時刻の書き換え(「18」「21:30」「25」のように自由に)、外す、人の追加ができます。直すたびに判定がその場で変わります。<b>希望どおりでないもの</b>には印が付きます: <span class="mk">変更</span>=管理者が時刻を変えた <span class="mk">追加</span>=希望にない人を追加 <span class="mk">自動</span>=昼に誰もいない日に自動で入った <span class="mk">外した</span>=希望から外した。スタッフが再提出すると、その人の分は新しい希望に置き換わります。時間が重なる所は赤いしま模様、誰もいない時間は灰色のしま模様で、「要確認」になります。問題なければ「了承する」を押します。</div>
+    <div class="how"><b class="t">使い方</b>
+      <ul>
+        <li>スタッフの希望は、そのままシフトに載ります。</li>
+        <li>日付をタップすると、編集パネルが開きます。時刻の書き換え(「18」「21:30」「25」のように自由に)、外す、人の追加ができます。直すたびに、判定がその場で変わります。</li>
+        <li>希望どおりでないものには、印が付きます。
+          <ul>
+            <li><span class="mk">変更</span>管理者が時刻を変えた</li>
+            <li><span class="mk">追加</span>希望にない人を追加した</li>
+            <li><span class="mk">自動</span>昼に誰もいない日に、自動で入った</li>
+            <li><span class="mk">外した</span>希望から外した</li>
+          </ul></li>
+        <li>時間が重なる所は赤いしま模様、誰もいない時間は灰色のしま模様で、「要確認」になります。問題なければ「了承する」を押します。</li>
+        <li>スタッフが再提出すると、その人の分は新しい希望に置き換わります。</li>
+      </ul></div>
     <div class="msg err" id="err" role="alert" hidden></div>
     <p class="hint" id="saved" aria-live="polite" style="min-height:1.4em"></p>
     <div class="scroll"><table class="days" id="tbl"></table></div>
-    <p class="hint">判定: <b>NG</b>=昼の担当がいない/昼(18時前)に2人以上いる/閉店時刻ちょうどに終わる人がいない(了承では消えません。直します)。<b>要確認</b>=夜などで時間が重なっている、または誰もいない時間がある(了承すると解除)。それ以外は<b>OK</b>。</p>
+    <div class="hint"><b class="t">判定</b>
+      <ul>
+        <li><b>NG</b>　次のどれか。了承では消えません。直します。
+          <ul>
+            <li>昼の担当がいない</li>
+            <li>昼(18時前)に2人以上いる</li>
+            <li>閉店時刻ちょうどに終わる人がいない</li>
+          </ul></li>
+        <li><b>要確認</b>　夜などで時間が重なっている、または誰もいない時間がある。了承すると解除されます。</li>
+        <li><b>OK</b>　それ以外</li>
+      </ul></div>
   </section>
 
   <section class="card">
@@ -146,10 +170,13 @@ tr.dtl td{background:color-mix(in srgb,var(--navy) 5%,transparent);padding:14px}
       <button class="btn pri" id="pdf" style="min-height:48px;font-size:16px">シフトをPDFにする</button>
       <a class="btn" href="sales.html">売上の閲覧</a>
       <a class="btn" href="submit.html">自分のシフトを提出する</a>
-      <a class="btn" href="../index.html">管理メニューへ</a>
     </div>
     <p class="hint" id="pdf-name"></p>
-    <p class="hint">試作では、ブラウザの印刷画面から「PDFに保存」を選びます。本番では、ボタンを押すとGoogleドライブの決まったフォルダに、決まった名前で自動保存されます(ファイル名と保存先は選べません)。</p>
+    <div class="hint">
+      <ul>
+        <li>今は、ブラウザの印刷画面から「PDFに保存」を選びます。</li>
+        <li>のちに、ボタンを押すとGoogleドライブの決まったフォルダへ、決まった名前で自動保存されます(ファイル名と保存先は選べません)。</li>
+      </ul></div>
   </section>
 
   <div class="print-only" id="print"></div>
@@ -316,9 +343,12 @@ tr.dtl td{background:color-mix(in srgb,var(--navy) 5%,transparent);padding:14px}
   });
   $('tbl').addEventListener('change',function(e){
     var t=e.target,a=t.dataset.a,d=t.dataset.d;
-    if(a==='addsel'&&t.value){fix[d]=fix[d]||[];fix[d].push({id:t.value,s:1080,e:1320,x:false});showErr('');persist();render();return}
+    if(a==='addsel'&&t.value){fix[d]=fix[d]||[];fix[d].push({id:t.value,s:1080,e:D.closeFor($('ym').value,d,rules),x:false}); // 追加した人は 18:00〜その日の閉店 から始める(開始を遅くしても終了を超えない)
+showErr('');persist();render();return}
     if(a==='t'){
       var x=fix[d][+t.dataset.k], v=D.parseTime(t.value), f=t.dataset.f, s=f==='s'?v:x.s, en=f==='e'?v:x.e;
+      // 開始を終了より後にしたときは、勤務の長さを保ったまま終了をずらす(例: 18〜22 の開始を23にすると 23〜27)
+      if(v!=null&&f==='s'&&s>=en){en=s+Math.max(x.e-x.s,60);x.e=en}
       if(v==null||s>=en){showErr('時刻を確認してください(「18」「21:30」「25」のように書き、開始は終了より前にします)。');render();return}
       showErr('');x[f]=v;persist();render();
     }
