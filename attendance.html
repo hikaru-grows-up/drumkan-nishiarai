@@ -25,6 +25,8 @@ button,select{font:inherit;color:inherit}
 .head small{opacity:.8;font-size:13px}
 .clock{font-size:44px;font-weight:900;letter-spacing:.02em;font-variant-numeric:tabular-nums;line-height:1.15}
 .head .date{font-size:15px;font-weight:500}
+.sync{font-size:13px;font-weight:700;background:rgba(255,255,255,.18);border-radius:8px;padding:4px 10px;align-self:flex-start;margin-top:6px}
+.sync[hidden]{display:none}
 .sec-title{font-size:14px;font-weight:700;color:var(--muted);margin:0 0 8px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .sec-title span{font-weight:400;font-size:12px}
 .sel{width:100%;min-height:60px;font-size:20px;font-weight:700;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:0 16px;cursor:pointer}
@@ -64,6 +66,7 @@ button,select{font:inherit;color:inherit}
     <small>ドラム缶　西新井店 ・ 出退勤</small>
     <div class="clock" id="clock" aria-label="現在時刻">--:--:--</div>
     <div class="date" id="date"></div>
+    <div class="sync" id="sync" role="status" hidden></div>
   </header>
 
   <section aria-labelledby="t-staff">
@@ -101,10 +104,10 @@ button,select{font:inherit;color:inherit}
 <script>
 (function(){
   var S=Auth.guard('tablet'); if(!S)return;
-  var UNDO_MS=8000, POLL_MS=15000;
+  var UNDO_MS=8000, POLL_MS=15000, FRESH_MS=3*3600*1000; // 前回の取得から3時間以内なら、状態もすぐ表示する
   // 種別: in=出勤 out=退勤 bs=休憩入 be=休憩終
   var LABEL={in:'出勤',out:'退勤',bs:'休憩入',be:'休憩終'}, BADGE={in:'in',out:'out',bs:'brk',be:'brk'};
-  var STAFF=[], logs=[], bdayText='', selected=null, toastTimer=null, lastAdded=null, doneMsg=null, busy=false, offset=0;
+  var STAFF=[], logs=[], bdayText='', selected=null, toastTimer=null, lastAdded=null, doneMsg=null, loading=true, offset=0, pend={}, srv={};
   var $=function(i){return document.getElementById(i)};
 
   function pad(n){return n<10?'0'+n:''+n}
@@ -153,8 +156,8 @@ button,select{font:inherit;color:inherit}
     }
     var st=status(selected);
     $('who').innerHTML='<b>'+nameOf(selected)+'</b> さん　'+st.label;
-    bi.disabled=busy||!!st.working; bo.disabled=busy||!st.working||!!st.onBreak;
-    if(st.working){bb.hidden=false;bb.disabled=busy;bb.textContent=st.onBreak?'休憩終わり':'休憩に入る'}else bb.hidden=true;
+    bi.disabled=loading||!!st.working; bo.disabled=loading||!st.working||!!st.onBreak;
+    if(st.working){bb.hidden=false;bb.disabled=loading;bb.textContent=st.onBreak?'休憩終わり':'休憩に入る'}else bb.hidden=true;
     $('hint').textContent=st.k==='stale'
       ?'前の営業日の出勤が残っています。退勤を押すと、その分も記録されます。'
       :(st.onBreak?'休憩を終えてから退勤してください。':(st.working?'退勤を押すと、勤務時間が記録されます。':'出勤を押すと、今の時刻で記録されます。'));
@@ -179,45 +182,89 @@ button,select{font:inherit;color:inherit}
     if(Auth.expired(r))return;
     showToast(r&&r.message?r.message:'うまくいきませんでした。もう一度お試しください。',false);
   }
-  // サーバーから今日の状態を取り直す
-  function refresh(){
-    return Auth.call('attendance.today',{},S.token).then(function(r){
-      if(!r.ok){fail(r);return}
-      STAFF=r.data.staff;logs=r.data.log;offset=r.data.now-Date.now();
-      var m=/^(\d{4})\/(\d{2})\/(\d{2})$/.exec(r.data.bday);
-      bdayText=m?(+m[2])+'/'+(+m[3])+'(朝6時切替)':'';
-      if(selected!=null&&!find(selected))selected=null;
-      render();
-    });
+  // ---- 状態の取り込み・表示 ----
+  function renderSync(){
+    var n=Auth.pending(),t=$('sync');
+    if(n>0){t.hidden=false;t.textContent='送信中 '+n+'件(通信できないときは、つながるまで残ります)'}
+    else if(loading){t.hidden=false;t.textContent='最新の状態を確認中…'}
+    else t.hidden=true;
+  }
+  // d: attendance.today の結果。meta.t = その結果を取った時刻(端末の時計)
+  function apply(d,meta){
+    var stale=meta.cached&&meta.age>FRESH_MS;
+    // 古い前回分は、名前だけ使う(状態は最新が来るまで「未出勤」扱いで、打刻はまだ押せない)
+    STAFF=stale?d.staff.map(function(p){return {id:p.id,name:p.name,k:'none',since:null}}):d.staff;
+    logs=stale?[]:d.log;
+    offset=d.now-meta.t;
+    var m=/^(\d{4})\/(\d{2})\/(\d{2})$/.exec(d.bday);
+    bdayText=stale?'':(m?(+m[2])+'/'+(+m[3])+'(朝6時切替)':'');
+    loading=stale;
+    if(selected!=null&&!find(selected))selected=null;
+    render();renderSync();
+  }
+  // 最新の状態を取り直す(送信待ちがあるあいだは、上書きしないように待つ)
+  function refresh(first){
+    return Auth.swr('attendance.today',{},S.token,function(r,meta){
+      if(!r.ok){if(!meta.cached)fail(r);return}
+      if(!meta.cached&&Auth.pending()>0)return; // 送信待ち。空になったら取り直す
+      if(meta.cached&&!first)return;
+      apply(r.data,meta);
+    },{skipCached:!first});
+  }
+  function fail(r){
+    if(Auth.expired(r))return;
+    showToast(r&&r.message?r.message:'うまくいきませんでした。もう一度お試しください。',false);
+  }
+  // ---- 打刻: 先に画面へ反映して、裏で送る ----
+  var NEXT={in:'work',out:'done',bs:'break',be:'work'};
+  function recompute(id){ // 送れなかった/取り消した分を外したあとの、その人の状態
+    var list=logs.filter(function(l){return l.s===id}).sort(function(a,b){return a.ts-b.ts}),last=list[list.length-1],p=find(id);
+    if(!p)return;
+    p.k=!last?'none':(last.t==='out'?'done':(last.t==='bs'?'break':'work'));p.since=last?last.ts:null;
+  }
+  function dropLocal(lrid){
+    var e=pend[lrid];if(!e)return;
+    logs=logs.filter(function(l){return l.rid!==lrid&&l.rid!==e.srid});recompute(e.s);
   }
   function punch(type){
-    if(selected==null||busy)return;
+    if(selected==null||loading)return;
     var id=selected,st=status(id);
     if(type==='in'&&st.working)return;
     if(type!=='in'&&!st.working)return;
-    busy=true;renderAct();
-    var rid='p'+Date.now()+Math.random().toString(36).slice(2,8);
-    Auth.call('attendance.punch',{staffId:id,type:type,requestId:rid},S.token).then(function(r){
-      busy=false;
-      if(!r.ok){fail(r);return refresh()}
-      var d=r.data,msg=nameOf(id)+' さん '+hm(d.ts)+' '+LABEL[type];
-      lastAdded=d.rid;doneMsg=null;
-      if(type==='out'&&d.workedMin!=null){doneMsg={s:id,text:'お疲れさまでした。勤務時間 '+durMin(d.workedMin)};msg+='(勤務 '+durMin(d.workedMin)+')'}
-      showToast(msg+' を記録しました',true);
-      return refresh();
+    var ts=Date.now()+offset,lrid='p'+Date.now()+Math.random().toString(36).slice(2,8);
+    var p=find(id),msg=nameOf(id)+' さん '+hm(ts)+' '+LABEL[type];
+    if(type==='out'){var w=workedMin(id,ts);if(w!=null){doneMsg={s:id,text:'お疲れさまでした。勤務時間 '+durMin(w)};msg+='(勤務 '+durMin(w)+')'}else doneMsg=null}else doneMsg=null;
+    logs.push({rid:lrid,s:id,t:type,ts:ts});p.k=NEXT[type];p.since=ts;
+    var e=pend[lrid]={s:id,qid:null,srid:null,undo:false};
+    e.qid=Auth.send('attendance.punch',{staffId:id,type:type,requestId:lrid},{
+      ok:function(d){
+        e.srid=d.rid;e.done=true;
+        logs.forEach(function(l){if(l.rid===lrid){l.rid=d.rid;l.ts=d.ts}});
+        if(e.undo)Auth.send('attendance.undo',{rid:d.rid},{err:function(r){fail(r);refresh()}});
+        render();
+      },
+      err:function(r){ // 断られた(例: すでに出勤している)。画面から外して理由を出す
+        dropLocal(lrid);doneMsg=null;fail(r);render();
+      }
     });
+    lastAdded=lrid;
+    showToast(msg+' を記録しました',true);
+    render();renderSync();
   }
   $('btn-in').onclick=function(){punch('in')};
   $('btn-out').onclick=function(){punch('out')};
   $('btn-brk').onclick=function(){var st=status(selected);punch(st.onBreak?'be':'bs')};
   $('toast-undo').onclick=function(){
     if(lastAdded==null)return;
-    var rid=lastAdded;lastAdded=null;doneMsg=null;
+    var lrid=lastAdded,e=pend[lrid];lastAdded=null;doneMsg=null;
     $('toast').hidden=true;clearTimeout(toastTimer);
-    Auth.call('attendance.undo',{rid:rid},S.token).then(function(r){if(!r.ok)fail(r);return refresh()});
+    if(!e)return;
+    if(e.done){Auth.send('attendance.undo',{rid:e.srid},{err:function(r){fail(r);refresh()}})}  // もう記録済み → 取り消しを送る
+    else if(!Auth.cancel(e.qid))e.undo=true;                                                   // 送信中 → 届いたら取り消す
+    dropLocal(lrid);render();renderSync();
   };
   $('staff').onchange=function(){selected=this.value||null;doneMsg=null;render()};
-  $('logout').onclick=function(){Auth.logout();location.href=Auth.urls.login};
+  $('logout').onclick=function(){if(Auth.pending()&&!confirm('まだ送れていない打刻があります。ログアウトしても、次にログインしたときに送られます。ログアウトしますか?'))return;Auth.logout();location.href=Auth.urls.login};
 
   function tick(){
     var d=new Date(Date.now()+offset);
@@ -225,7 +272,8 @@ button,select{font:inherit;color:inherit}
     $('date').textContent=d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日('+'日月火水木金土'.charAt(d.getDay())+')';
   }
   tick();setInterval(tick,1000);
-  refresh();setInterval(function(){if(!busy&&!document.hidden)refresh()},POLL_MS);
+  Auth.onQueue(function(n){renderSync();if(n===0)refresh()});
+  refresh(true);setInterval(function(){if(!document.hidden&&!Auth.pending())refresh()},POLL_MS);
 })();
 </script>
 </body>

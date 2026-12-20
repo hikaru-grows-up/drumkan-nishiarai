@@ -77,6 +77,12 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
 .total b{font-size:24px;font-variant-numeric:tabular-nums}
 .done{background:var(--warn-soft);color:var(--warn);border-radius:10px;padding:10px 12px;font-weight:700;font-size:14px}
 .done[hidden],.need[hidden]{display:none}
+.badge{font-size:12px;font-weight:700;padding:2px 10px;border-radius:999px;background:var(--warn-soft);color:var(--warn)}
+.badge.ok{background:var(--acc-soft);color:var(--acc)}
+.res2{border-radius:12px;padding:10px 14px;font-weight:900;font-size:18px;background:var(--line);color:var(--muted)}
+.res2.ok{background:var(--acc-soft);color:var(--acc)}.res2.bad{background:var(--warn-soft);color:var(--warn)}
+.sum td.k,.sum th.k{text-align:left}
+.sync{font-size:13px;font-weight:700;color:var(--warn)}.sync[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -94,32 +100,59 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
     <div class="need" id="need" role="alert" hidden>入力した人を選んでください。選ぶまで、下の入力はできません。</div>
   </section>
 
-  <section aria-label="昼か夜か">
-    <div class="seg" role="group" aria-label="区分">
-      <button type="button" id="k-昼" data-k="昼" aria-pressed="true">昼<small id="s-昼"></small></button>
-      <button type="button" id="k-夜" data-k="夜" aria-pressed="false">夜<small id="s-夜"></small></button>
+  <div id="forms">
+  <section class="card" aria-labelledby="t-d">
+    <h2 id="t-d"><span>昼の売上 <span class="badge" id="b-d">未報告</span></span><span>数字だけ入れます(なければ 0)</span></h2>
+    <div class="done" id="done-d" hidden></div>
+    <div class="two">
+      <label class="f">組数<input class="in big num" id="groups_d" inputmode="numeric" autocomplete="off"></label>
+      <label class="f">客数<input class="in big num" id="guests_d" inputmode="numeric" autocomplete="off"></label>
     </div>
+    <div class="two">
+      <label class="f">現金(円)<input class="in big num" id="cash_d" inputmode="numeric" autocomplete="off"></label>
+      <label class="f">電子マネー(円)<input class="in big num" id="emoney_d" inputmode="numeric" autocomplete="off"></label>
+    </div>
+    <div class="total"><span>昼の売上</span><b id="total_d">¥0</b></div>
   </section>
 
-  <section class="card" id="form" aria-labelledby="t-form">
-    <h2 id="t-form"><span id="kind-title">昼の報告</span><span>数字だけ入れます(なければ 0)</span></h2>
-    <div class="done" id="done" hidden></div>
+  <section class="card" aria-labelledby="t-n">
+    <h2 id="t-n"><span>夜の売上 <span class="badge" id="b-n">未報告</span></span><span>数字だけ入れます(なければ 0)</span></h2>
+    <div class="done" id="done-n" hidden></div>
     <div class="two">
-      <label class="f">組数<input class="in big num" id="groups" inputmode="numeric" autocomplete="off"></label>
-      <label class="f">客数<input class="in big num" id="guests" inputmode="numeric" autocomplete="off"></label>
+      <label class="f">組数<input class="in big num" id="groups_n" inputmode="numeric" autocomplete="off"></label>
+      <label class="f">客数<input class="in big num" id="guests_n" inputmode="numeric" autocomplete="off"></label>
     </div>
     <div class="two">
-      <label class="f">現金(円)<input class="in big num" id="cash" inputmode="numeric" autocomplete="off"></label>
-      <label class="f">電子マネー(円)<input class="in big num" id="emoney" inputmode="numeric" autocomplete="off"></label>
+      <label class="f">現金(円)<input class="in big num" id="cash_n" inputmode="numeric" autocomplete="off"></label>
+      <label class="f">電子マネー(円)<input class="in big num" id="emoney_n" inputmode="numeric" autocomplete="off"></label>
     </div>
-    <div class="total"><span>売上(現金+電子マネー)</span><b id="total">¥0</b></div>
+    <div class="total"><span>夜の売上</span><b id="total_n">¥0</b></div>
+  </section>
+
+  <section class="card" aria-labelledby="t-sum">
+    <h2 id="t-sum">合計 <span>昼+夜</span></h2>
+    <table class="sum"><thead><tr><th class="k"></th><th>組数</th><th>客数</th><th>売上</th></tr></thead>
+      <tbody><tr><td class="k">昼</td><td id="sg_d"></td><td id="sc_d"></td><td id="ss_d"></td></tr>
+      <tr><td class="k">夜</td><td id="sg_n"></td><td id="sc_n"></td><td id="ss_n"></td></tr></tbody>
+      <tfoot><tr><td class="k">合計</td><td id="sg_t"></td><td id="sc_t"></td><td id="ss_t"></td></tr></tfoot></table>
+  </section>
+
+  <section class="card" aria-labelledby="t-reji">
+    <h2 id="t-reji">レジ金の確認 <span>誤差は「夜」の行に記録されます</span></h2>
     <div class="two">
-      <label class="f">レジの誤差<select class="sel" id="gapkind"><option value="none">なし</option><option value="minus">足りない(−)</option><option value="plus">多い(＋)</option></select></label>
-      <label class="f">誤差の金額(円)<input class="in num" id="gapamt" inputmode="numeric" autocomplete="off" disabled></label>
+      <label class="f">実際のレジ金(円)<input class="in big num" id="actual" inputmode="numeric" autocomplete="off"></label>
+      <label class="f">想定のレジ金(円)<input class="in big num" id="expected" inputmode="numeric" autocomplete="off"></label>
     </div>
+    <div class="res2" id="gapres">実際と想定を入れると、誤差が出ます</div>
+    <p class="hint">誤差 = 実際のレジ金 − 想定のレジ金。マイナスなら「足りない」、プラスなら「多い」です。入れなければ、保存済みの誤差がそのまま残ります。</p>
+  </section>
+  </div>
+
+  <section class="card" aria-label="送信">
     <div class="need" id="err" role="alert" hidden></div>
+    <div class="sync" id="sync" role="status" hidden></div>
     <button class="btn pri big" id="send" type="button" disabled>報告する</button>
-    <p class="hint">同じ日・同じ区分をもう一度送ると「訂正」になります。前の内容は消さず、履歴として残ります。直せるのは今日から7日前までです。</p>
+    <p class="hint">昼だけ・夜だけでも送れます。空のままの区分は送りません。報告済みの内容を直して送ると「訂正」になり、前の内容は履歴として残ります。直せるのは今日から7日前までです。</p>
   </section>
 
   <div class="foot2"><a class="btn sm" href="tablet.html">メニューへ戻る</a> <button class="btn sm" id="logout" type="button">ログアウト</button></div>
@@ -132,106 +165,149 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
 (function(){
   var A=Auth.guard('tablet'); if(!A)return;
   var $=function(i){return document.getElementById(i)};
-  var STAFF=[], reports={'昼':null,'夜':null}, kind='昼', today='', busy=false, dirty=false, day='';
-  var F=['groups','guests','cash','emoney'];
+  var STAFF=[], reports={'昼':null,'夜':null}, today='', day='', dirty=false, sending=0, loadSeq=0, started=false, ready=false;
+  var F=['groups','guests','cash','emoney'], NAMES={groups:'組数',guests:'客数',cash:'現金',emoney:'電子マネー'};
+  var KS=[{k:'昼',p:'d'},{k:'夜',p:'n'}], FRESH_MS=3*3600*1000;
 
   function pad(n){return n<10?'0'+n:''+n}
   function yen(n){return '¥'+Number(n).toLocaleString('ja-JP')}
   function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
   function nameOf(id){for(var i=0;i<STAFF.length;i++)if(STAFF[i].id===id)return STAFF[i].name;return id||''}
   function toast(m){var t=$('toast');t.textContent=m;t.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(function(){t.hidden=true},3500)}
-  function num(id){var v=$(id).value.trim();return v===''?null:parseInt(v,10)}
-
-  function gapValue(){
-    var k=$('gapkind').value; if(k==='none')return 0;
-    var a=num('gapamt'); if(a==null)return NaN;
-    return k==='minus'?-a:a;
-  }
-  function updateTotal(){var c=num('cash')||0,e=num('emoney')||0;$('total').textContent=yen(c+e)}
-  function lock(){
-    var off=!$('reporter').value;
-    $('need').hidden=!off;
-    ['form'].forEach(function(i){if(off)$(i).setAttribute('inert','');else $(i).removeAttribute('inert')});
-    $('send').disabled=busy||off;
-  }
-  function setForm(r){
-    F.forEach(function(f){$(f).value=r&&r[f]!=null?String(r[f]):''});
-    var g=r&&r.gap?r.gap:0;
-    $('gapkind').value=g<0?'minus':(g>0?'plus':'none');
-    $('gapamt').value=g?String(Math.abs(g)):''; $('gapamt').disabled=!g;
-    dirty=false;updateTotal();
-  }
-  function renderKind(){
-    ['昼','夜'].forEach(function(k){
-      $('k-'+k).setAttribute('aria-pressed',k===kind);
-      $('s-'+k).textContent=reports[k]?'報告済み':'未報告';
-    });
-    $('kind-title').textContent=kind+'の報告';
-    var r=reports[kind],d=$('done');
-    if(r){d.hidden=false;d.textContent=kind+'は報告済みです('+(r.at||'')+' '+nameOf(r.who)+' さん'+(r.status==='要確認'?'・要確認':'')+')。内容を変えて送ると訂正になります。';$('send').textContent='訂正して送る'}
-    else{d.hidden=true;$('send').textContent='報告する'}
-    setForm(r);
-    $('err').hidden=true;
-  }
-  function load(){
-    return Auth.call('sales.today',{bday:day.replace(/-/g,'/')},A.token).then(function(r){
-      if(!r.ok){if(!Auth.expired(r))toast(r.message||'読み込めませんでした');return}
-      reports=r.data.reports;renderKind();lock();
-    });
-  }
+  function val(id){var v=$(id).value.trim();return v===''?null:parseInt(v,10)}
+  function fv(p,f){return val(f+'_'+p)}
+  function filled(p){return F.some(function(f){return fv(p,f)!=null})}
   function fail(msg){$('err').textContent=msg;$('err').hidden=false}
+  function gapText(g){return g===0?'誤差なし':(g<0?'足りない '+yen(-g):'多い '+yen(g))}
+  function savedGap(k){var r=reports[k];return r&&r.gap!=null?r.gap:null}
+
+  // レジ金の誤差(実際−想定)。両方入っているときだけ数字を返す
+  function newGap(){var a=val('actual'),e=val('expected');return (a==null||e==null)?null:a-e}
+  function updateTotals(){
+    var tg=0,tc=0,ts=0;
+    KS.forEach(function(o){
+      var g=fv(o.p,'groups'),c=fv(o.p,'guests'),s=(fv(o.p,'cash')||0)+(fv(o.p,'emoney')||0);
+      $('total_'+o.p).textContent=yen(s);
+      $('sg_'+o.p).textContent=g==null?'-':g;$('sc_'+o.p).textContent=c==null?'-':c;$('ss_'+o.p).textContent=yen(s);
+      tg+=g||0;tc+=c||0;ts+=s;
+    });
+    $('sg_t').textContent=tg;$('sc_t').textContent=tc;$('ss_t').textContent=yen(ts);
+    var g=newGap(),box=$('gapres');
+    if(g!=null){box.textContent='誤差 '+gapText(g);box.className='res2 '+(g===0?'ok':'bad')}
+    else if((val('actual')!=null)!==(val('expected')!=null)){box.textContent='実際と想定を両方入れてください';box.className='res2 bad'}
+    else{
+      var sg=null;KS.forEach(function(o){var x=savedGap(o.k);if(x!=null)sg=(sg||0)+x});
+      if(sg!=null){box.textContent='保存済みの誤差: '+gapText(sg);box.className='res2 '+(sg===0?'ok':'bad')}
+      else{box.textContent='実際と想定を入れると、誤差が出ます';box.className='res2'}
+    }
+  }
+  function renderKinds(){
+    KS.forEach(function(o){
+      var r=reports[o.k],b=$('b-'+o.p),d=$('done-'+o.p);
+      b.textContent=r?'報告済み':'未報告';b.className='badge'+(r?' ok':'');
+      if(r){d.hidden=false;d.textContent=o.k+'は報告済みです('+(r.at||'')+' '+nameOf(r.who)+' さん'+(r.status==='要確認'?'・要確認':'')+')。内容を変えて送ると訂正になります。'}else d.hidden=true;
+    });
+    $('send').textContent=(reports['昼']||reports['夜'])?'報告する(変えた区分は訂正になります)':'報告する';
+  }
+  function setAll(){
+    KS.forEach(function(o){var r=reports[o.k];F.forEach(function(f){$(f+'_'+o.p).value=r&&r[f]!=null?String(r[f]):''})});
+    $('actual').value='';$('expected').value='';
+    dirty=false;renderKinds();updateTotals();
+  }
+  function lock(){
+    var off=!$('reporter').value||!ready;
+    $('need').hidden=!!$('reporter').value||!ready;
+    if(off)$('forms').setAttribute('inert','');else $('forms').removeAttribute('inert');
+    $('send').disabled=off||sending>0;
+  }
+  function renderSync(){var t=$('sync'),n=Auth.pending();if(n>0){t.hidden=false;t.textContent='送信中 '+n+'件(通信できないときは、つながるまで残ります)'}else t.hidden=true}
+  function renderTop(){
+    var cur=$('reporter').value;
+    $('reporter').innerHTML='<option value="">選んでください</option>'+STAFF.map(function(p){return '<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>'}).join('');
+    $('reporter').value=cur;if($('reporter').value!==cur)$('reporter').value='';
+    $('date').value=day;lock();
+  }
+
+  // 前回の内容をすぐ出して、最新に差し替える(入力を始めていれば差し替えない)
+  function load(){
+    var v=++loadSeq;ready=false;lock();
+    return Auth.swr('sales.today',{bday:day.replace(/-/g,'/')},A.token,function(r,meta){
+      if(v!==loadSeq)return;
+      if(!r.ok){if(!meta.cached){if(!Auth.expired(r))toast(r.message||'読み込めませんでした');ready=true;lock()}return}
+      if(dirty||sending>0||Auth.pending()>0){ready=true;lock();return}
+      reports=r.data.reports;ready=true;setAll();lock();
+    });
+  }
 
   function send(){
-    if(busy)return;
-    var v={groups:num('groups'),guests:num('guests'),cash:num('cash'),emoney:num('emoney'),gap:gapValue()};
-    var names={groups:'組数',guests:'客数',cash:'現金',emoney:'電子マネー'};
-    for(var i=0;i<F.length;i++)if(v[F[i]]==null){fail(names[F[i]]+'を入れてください(なければ 0)');return}
-    if(isNaN(v.gap)){fail('誤差の金額を入れてください');return}
-    if(v.groups>v.guests){fail('組数が客数より多くなっています。入力を確認してください');return}
-    var rep=reports[kind];
-    var msg=kind+'の売上 '+yen(v.cash+v.emoney)+'(組'+v.groups+'・客'+v.guests+')を'+(rep?'訂正して送ります。':'報告します。')+'よろしいですか?';
-    if(!confirm(msg))return;
-    $('err').hidden=true;busy=true;lock();var label=$('send').textContent;$('send').textContent='送信中…';
-    Auth.call('sales.submit',{bday:day.replace(/-/g,'/'),kind:kind,groups:v.groups,guests:v.guests,cash:v.cash,emoney:v.emoney,gap:v.gap,
-      reporter:$('reporter').value,requestId:'s'+Date.now()+Math.random().toString(36).slice(2,8)},A.token).then(function(r){
-      busy=false;$('send').textContent=label;
-      if(!r.ok){if(!Auth.expired(r))fail(r.message||'送れませんでした。もう一度お試しください。');lock();return}
-      toast(r.data.unchanged?'変更はありませんでした':(r.data.corrected?'訂正しました':'報告しました')+'(売上 '+yen(r.data.sales||0)+')');
-      return load();
+    if(sending)return;
+    var rep=$('reporter').value;if(!rep)return;
+    $('err').hidden=true;
+    var jobs=[],ng=newGap();
+    if((val('actual')!=null)!==(val('expected')!=null)){fail('実際のレジ金と想定のレジ金を、両方入れてください');return}
+    if(ng!=null&&!filled('n')){fail('誤差は夜の報告と一緒に記録します。夜の数字も入れてください');return}
+    for(var i=0;i<KS.length;i++){
+      var o=KS[i],k=o.k,p=o.p;
+      if(!filled(p))continue;
+      var v={};
+      for(var j=0;j<F.length;j++){v[F[j]]=fv(p,F[j]);if(v[F[j]]==null){fail(k+'の'+NAMES[F[j]]+'を入れてください(なければ 0)');return}}
+      if(v.groups>v.guests){fail(k+'の組数が客数より多くなっています。入力を確認してください');return}
+      var saved=reports[k],gap=(k==='夜'&&ng!=null)?ng:savedGap(k);
+      if(saved&&F.every(function(f){return saved[f]===v[f]})&&savedGap(k)===gap)continue; // 変えていない区分は送らない
+      jobs.push({k:k,v:v,gap:gap,fix:!!saved});
+    }
+    if(!jobs.length){fail('送る内容がありません(入力するか、報告済みの数字を直してください)');return}
+    var msg=jobs.map(function(j){return j.k+'の売上 '+yen(j.v.cash+j.v.emoney)+'(組'+j.v.groups+'・客'+j.v.guests+')を'+(j.fix?'訂正':'報告')}).join('\n');
+    var gj=null;jobs.forEach(function(j){if(j.k==='夜'&&j.gap!=null)gj=j.gap});
+    if(gj!=null)msg+='\nレジの誤差: '+gapText(gj);
+    if(!confirm(msg+'\nして送ります。よろしいですか?'))return;
+    var failed=false;
+    jobs.forEach(function(j){
+      // 先に画面へ反映して、裏で送る
+      reports[j.k]={groups:j.v.groups,guests:j.v.guests,cash:j.v.cash,emoney:j.v.emoney,gap:j.gap,who:rep,at:'送信中',status:'有効'};
+      sending++;
+      Auth.send('sales.submit',{bday:day.replace(/-/g,'/'),kind:j.k,groups:j.v.groups,guests:j.v.guests,cash:j.v.cash,emoney:j.v.emoney,gap:j.gap,
+        reporter:rep,requestId:'s'+Date.now()+Math.random().toString(36).slice(2,8)},{
+        ok:function(d){sending--;if(!failed&&!sending)toast(d.unchanged?'変更はありませんでした':'送りました(売上 '+yen(d.sales||0)+')')},
+        err:function(r){sending--;failed=true;dirty=false;fail(j.k+': '+(r.message||'送れませんでした。もう一度お試しください。'));lock()}
+      });
     });
+    dirty=false;renderKinds();lock();renderSync();
+    toast('送りました(裏で記録しています)');
   }
 
   document.addEventListener('input',function(e){
     var t=e.target;
-    if(t.classList.contains('num')){var c=t.value.replace(/[^0-9]/g,'');if(c!==t.value)t.value=c;dirty=true;updateTotal()}
+    if(t.classList.contains('num')){var c=t.value.replace(/[^0-9]/g,'');if(c!==t.value)t.value=c;dirty=true;updateTotals()}
   });
-  $('gapkind').onchange=function(){$('gapamt').disabled=this.value==='none';if(this.value==='none')$('gapamt').value='';dirty=true};
   $('reporter').onchange=lock;
-  ['昼','夜'].forEach(function(k){$('k-'+k).onclick=function(){
-    if(k===kind)return;
-    if(dirty&&!confirm('入力中の内容は消えます。'+k+'に切り替えますか?'))return;
-    kind=k;renderKind();lock();
-  }});
   $('date').onchange=function(){
     if(!this.value)return;
     if(dirty&&!confirm('入力中の内容は消えます。別の日を開きますか?')){this.value=day;return}
-    day=this.value;load();
+    day=this.value;dirty=false;load();
   };
   $('send').onclick=send;
-  $('logout').onclick=function(){if(dirty&&!confirm('入力中の内容は消えます。ログアウトしますか?'))return;Auth.logout();location.href=Auth.urls.login};
+  $('logout').onclick=function(){if((dirty||Auth.pending())&&!confirm('入力中(または送れていない)の内容があります。ログアウトしますか?'))return;Auth.logout();location.href=Auth.urls.login};
   window.addEventListener('beforeunload',function(e){if(dirty){e.preventDefault();e.returnValue=''}});
+  Auth.onQueue(function(n){renderSync();lock();if(n===0&&!dirty){sending=0;load()}});
 
-  Auth.call('attendance.today',{},A.token).then(function(r){
-    if(!r.ok){if(!Auth.expired(r))toast(r.message||'読み込めませんでした');return}
-    STAFF=r.data.staff;
-    $('reporter').innerHTML='<option value="">選んでください</option>'+STAFF.map(function(p){return '<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>'}).join('');
-    var m=/^(\d{4})\/(\d{2})\/(\d{2})$/.exec(r.data.bday);
-    day=today=m[1]+'-'+m[2]+'-'+m[3];
+  // スタッフ一覧・営業日(出退勤データ)。前回の分があればすぐ出して、最新で差し替える
+  function begin(d,meta){
+    var stale=meta.cached&&meta.age>FRESH_MS;
+    STAFF=d.staff;
+    if(stale){if(!started)renderTop();return}
+    var m=/^(\d{4})\/(\d{2})\/(\d{2})$/.exec(d.bday),nd=m[1]+'-'+m[2]+'-'+m[3];
     var mn=new Date(Date.UTC(+m[1],+m[2]-1,+m[3])-7*86400000);
-    $('date').value=day;$('date').max=today;$('date').min=mn.getUTCFullYear()+'-'+pad(mn.getUTCMonth()+1)+'-'+pad(mn.getUTCDate());
-    return load();
+    $('date').max=nd;$('date').min=mn.getUTCFullYear()+'-'+pad(mn.getUTCMonth()+1)+'-'+pad(mn.getUTCDate());
+    if(!started){started=true;day=today=nd;renderTop();load();return}
+    if(nd!==today&&!dirty){day=today=nd;renderTop();load();return} // 朝6時をまたいで日が替わった
+    renderTop();renderKinds();
+  }
+  Auth.swr('attendance.today',{},A.token,function(r,meta){
+    if(!r.ok){if(!meta.cached&&!Auth.expired(r))toast(r.message||'読み込めませんでした');return}
+    begin(r.data,meta);
   });
-  lock();
+  lock();updateTotals();
 })();
 </script>
 </body>

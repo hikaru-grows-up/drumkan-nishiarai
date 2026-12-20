@@ -35,6 +35,7 @@ a.tile:focus-visible{outline:3px solid var(--navy);outline-offset:2px}
 <script>
 (function(){
   var S=Auth.guard('tablet'); if(!S)return;
+  Auth.swr('attendance.today',{},S.token,function(){}); // 名前一覧などを先に取っておく(各画面がすぐ開く)
   document.getElementById('logout').onclick=function(){Auth.logout();location.href=Auth.urls.login};
 })();
 </script>

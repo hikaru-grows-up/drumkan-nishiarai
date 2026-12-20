@@ -29,6 +29,75 @@
       .catch(function () { return { ok: false, error: 'network', message: '通信できませんでした。電波やWi-Fiを確認してください。' }; });
   }
 
+  /* ===== 端末のキャッシュ(画面を先に出す) =====
+   * swr: 前回の結果があれば先に cb へ渡し、そのあとサーバーの最新で cb をもう一度呼ぶ。
+   * 保存先は localStorage(店舗タブレットの端末内だけ)。ログアウトで消す。
+   * cb(結果, {cached, age, t}) : t = その結果を取った時刻(端末の時計) */
+  var CK = 'drum-cache-v1:', QK = 'drum-queue-v1';
+  function ckey(action, data) { var s = session(); return CK + (s ? s.gasId : '') + ':' + action + ':' + JSON.stringify(data || {}); }
+  function cacheGet(action, data) {
+    try { var o = JSON.parse(localStorage.getItem(ckey(action, data))); return o && o.d !== undefined ? o : null; } catch (e) { return null; }
+  }
+  function cachePut(action, data, d) { try { localStorage.setItem(ckey(action, data), JSON.stringify({ t: Date.now(), d: d })); } catch (e) {} }
+  function cacheClear() {
+    try {
+      var del = [];
+      for (var i = 0; i < localStorage.length; i++) { var k = localStorage.key(i); if (k && k.indexOf(CK) === 0) del.push(k); }
+      del.forEach(function (k) { localStorage.removeItem(k); });
+    } catch (e) {}
+  }
+  function swr(action, data, token, cb, opt) {
+    if (!(opt && opt.skipCached)) {
+      var c = cacheGet(action, data);
+      if (c) cb({ ok: true, data: c.d }, { cached: true, age: Date.now() - c.t, t: c.t });
+    }
+    return call(action, data, token).then(function (r) {
+      if (r && r.ok) cachePut(action, data, r.data);
+      cb(r, { cached: false, age: 0, t: Date.now() });
+      return r;
+    });
+  }
+
+  /* ===== 裏で送る(先に画面を更新して、あとから送る) =====
+   * send: 送る内容を端末に控えてから、順番にGASへ送る。通信できなければ控えを残して再送する。
+   * 送る内容には requestId を付けること(再送しても二重に記録されない)。
+   * h.ok(data) / h.err(結果) は、この画面が開いているあいだだけ呼ばれる。 */
+  var queue = [], cbs = {}, running = false, inflight = null, listeners = [], RETRY_MS = 5000;
+  try { queue = JSON.parse(localStorage.getItem(QK)) || []; } catch (e) { queue = []; }
+  function qsave() { try { localStorage.setItem(QK, JSON.stringify(queue)); } catch (e) {} }
+  function notify() { listeners.forEach(function (f) { try { f(queue.length); } catch (e) {} }); }
+  function onQueue(f) { listeners.push(f); }
+  function pending() { return queue.length; }
+  function run() {
+    if (running || !queue.length) return;
+    var s = session(); if (!s) return;
+    running = true; var it = queue[0]; inflight = it.id;
+    call(it.action, it.data, s.token).then(function (r) {
+      running = false; inflight = null;
+      if (!r.ok && r.error === 'network') { notify(); setTimeout(run, RETRY_MS); return; }
+      if (!r.ok && r.error === 'unauthorized') { expired(r); return; } // ログインし直すと、残りは自動で送られる
+      queue.shift(); qsave();
+      var h = cbs[it.id] || {}; delete cbs[it.id];
+      try { if (r.ok) { if (h.ok) h.ok(r.data); } else if (h.err) h.err(r); } catch (e) {}
+      notify(); run();
+    });
+  }
+  function send(action, data, h) {
+    var id = 'q' + Date.now() + Math.random().toString(36).slice(2, 7);
+    queue.push({ id: id, action: action, data: data }); cbs[id] = h || {}; qsave(); notify(); run();
+    return id;
+  }
+  // まだ送っていない分だけ取り消せる(送信中なら false)
+  function cancel(id) {
+    if (inflight === id) return false;
+    for (var i = 0; i < queue.length; i++) if (queue[i].id === id) { queue.splice(i, 1); delete cbs[id]; qsave(); notify(); return true; }
+    return false;
+  }
+  if (typeof window !== 'undefined') {
+    window.addEventListener('online', run);
+    setTimeout(run, 0); // 前回送れなかった分があれば、ここで再送する
+  }
+
   // 戻り値: Promise<{ok:true, session} | {ok:false, msg}>
   function login(email, password) {
     if (!email || !password) return Promise.resolve({ ok: false, msg: 'Gmailとパスワードを入れてください。' });
@@ -53,7 +122,7 @@
     fromGas: function (x) { return String(parseInt(String(x).replace(/\D/g, ''), 10)); }
   };
   // 作業用コピー(ShiftData)は、ログアウトで消す。共用の端末にスタッフの希望を残さない。
-  function logout() { sessionStorage.removeItem(SKEY); if (root.ShiftData && root.ShiftData.clearLocal) root.ShiftData.clearLocal(); }
+  function logout() { sessionStorage.removeItem(SKEY); cacheClear(); if (root.ShiftData && root.ShiftData.clearLocal) root.ShiftData.clearLocal(); }
   // サーバーの返事が「ログインが切れた/権限がない」なら、ログイン画面に戻す。戻したら true。
   function expired(r) {
     if (r && !r.ok && (r.error === 'unauthorized')) { logout(); location.replace(URLS.login); return true; }
@@ -84,5 +153,6 @@
     });
     if (lb && lb.main && lb.sub) root.Auth.LUNCH_BACKUP = { main: ids.fromGas(lb.main), sub: ids.fromGas(lb.sub) };
   }
-  root.Auth = { urls: URLS, home: home, setStaff: setStaff, ids: ids, expired: expired, login: login, session: session, logout: logout, guard: guard, call: call, USERS: USERS, LUNCH_BACKUP: LUNCH_BACKUP };
+  root.Auth = { urls: URLS, home: home, setStaff: setStaff, ids: ids, expired: expired, login: login, session: session, logout: logout, guard: guard, call: call,
+    swr: swr, cacheGet: cacheGet, cachePut: cachePut, send: send, cancel: cancel, pending: pending, onQueue: onQueue, USERS: USERS, LUNCH_BACKUP: LUNCH_BACKUP };
 })(this);
