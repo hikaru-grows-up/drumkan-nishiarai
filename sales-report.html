@@ -94,7 +94,7 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
 
   <section class="card" aria-label="基本情報">
     <div class="two">
-      <label class="f">営業日(朝6時切替)<input class="in" type="date" id="date"></label>
+      <label class="f">営業日<input class="in" type="date" id="date"></label>
       <label class="f">入力した人(必須)<select class="sel" id="reporter" required></select></label>
     </div>
     <div class="need" id="need" role="alert" hidden>入力した人を選んでください。選ぶまで、下の入力はできません。</div>
@@ -138,13 +138,12 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
   </section>
 
   <section class="card" aria-labelledby="t-reji">
-    <h2 id="t-reji">レジ金の確認 <span>誤差は「夜」の行に記録されます</span></h2>
+    <h2 id="t-reji">レジ金の確認</h2>
     <div class="two">
       <label class="f">実際のレジ金(円)<input class="in big num" id="actual" inputmode="numeric" autocomplete="off"></label>
       <label class="f">想定のレジ金(円)<input class="in big num" id="expected" inputmode="numeric" autocomplete="off"></label>
     </div>
     <div class="res2" id="gapres">実際と想定を入れると、誤差が出ます</div>
-    <p class="hint">誤差 = 実際のレジ金 − 想定のレジ金。マイナスなら「足りない」、プラスなら「多い」です。入れなければ、保存済みの誤差がそのまま残ります。</p>
   </section>
   </div>
 
@@ -152,7 +151,6 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
     <div class="need" id="err" role="alert" hidden></div>
     <div class="sync" id="sync" role="status" hidden></div>
     <button class="btn pri big" id="send" type="button" disabled>報告する</button>
-    <p class="hint">昼だけ・夜だけでも送れます。空のままの区分は送りません。報告済みの内容を直して送ると「訂正」になり、前の内容は履歴として残ります。直せるのは今日から7日前までです。</p>
   </section>
 
   <div class="foot2"><a class="btn sm" href="tablet.html">メニューへ戻る</a> <button class="btn sm" id="logout" type="button">ログアウト</button></div>

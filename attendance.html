@@ -43,6 +43,7 @@ button,select{font:inherit;color:inherit}
 .brk{min-height:52px;border-radius:14px;border:2px solid var(--brk);background:var(--brk-soft);color:var(--brk);font-size:18px;font-weight:700;cursor:pointer}
 .brk[hidden]{display:none}
 .hint{font-size:13px;color:var(--muted);margin:0}
+.hint:empty{display:none}
 .done{background:var(--in-soft);color:var(--in);border-radius:12px;padding:10px 14px;font-weight:700}
 .done[hidden]{display:none}
 .log{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
@@ -82,7 +83,7 @@ button,select{font:inherit;color:inherit}
       <button class="big out" id="btn-out" disabled>退勤</button>
     </div>
     <button class="brk" id="btn-brk" hidden></button>
-    <p class="hint" id="hint">勤務中の人は「退勤」、それ以外は「出勤」だけ押せます。</p>
+    <p class="hint" id="hint"></p>
   </section>
 
   <section aria-labelledby="t-log">
@@ -152,7 +153,7 @@ button,select{font:inherit;color:inherit}
     if(selected==null){
       $('who').textContent='スタッフを選んでください';
       bi.disabled=true;bo.disabled=true;bb.hidden=true;
-      $('hint').textContent='勤務中の人は「退勤」、それ以外は「出勤」だけ押せます。';return;
+      $('hint').textContent='';return;
     }
     var st=status(selected);
     $('who').innerHTML='<b>'+nameOf(selected)+'</b> さん　'+st.label;
@@ -160,7 +161,7 @@ button,select{font:inherit;color:inherit}
     if(st.working){bb.hidden=false;bb.disabled=loading;bb.textContent=st.onBreak?'休憩終わり':'休憩に入る'}else bb.hidden=true;
     $('hint').textContent=st.k==='stale'
       ?'前の営業日の出勤が残っています。退勤を押すと、その分も記録されます。'
-      :(st.onBreak?'休憩を終えてから退勤してください。':(st.working?'退勤を押すと、勤務時間が記録されます。':'出勤を押すと、今の時刻で記録されます。'));
+      :(st.onBreak?'休憩を終えてから退勤してください。':'');
   }
   function renderLog(){
     $('bd').textContent=bdayText?'営業日 '+bdayText:'';
@@ -197,7 +198,7 @@ button,select{font:inherit;color:inherit}
     logs=stale?[]:d.log;
     offset=d.now-meta.t;
     var m=/^(\d{4})\/(\d{2})\/(\d{2})$/.exec(d.bday);
-    bdayText=stale?'':(m?(+m[2])+'/'+(+m[3])+'(朝6時切替)':'');
+    bdayText=stale?'':(m?(+m[2])+'/'+(+m[3]):'');
     loading=stale;
     if(selected!=null&&!find(selected))selected=null;
     render();renderSync();

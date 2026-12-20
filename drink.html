@@ -77,14 +77,14 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
 
   <section class="card" aria-label="基本情報">
     <div class="two">
-      <label class="f">営業日(朝6時切替)<input class="in" type="date" id="date"></label>
+      <label class="f">営業日<input class="in" type="date" id="date"></label>
       <label class="f">集計担当(必須)<select class="sel" id="tantou" required></select></label>
     </div>
     <div class="need" id="need" role="alert" hidden>集計担当を選んでください。選ぶまで、下の入力はできません。</div>
   </section>
 
   <section class="card" aria-labelledby="t-ds">
-    <h2 id="t-ds">スタッフドリンク・ショット <span id="ds-note"></span></h2>
+    <h2 id="t-ds">スタッフドリンク・ショット</h2>
     <div id="ds-list"></div>
     <button class="btn sm" id="ds-all" style="align-self:flex-start"></button>
   </section>
@@ -96,14 +96,13 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
   </section>
 
   <section class="card" aria-labelledby="t-sum">
-    <h2 id="t-sum">還元額の合計 <span>→ 給与明細「その他手当1」</span></h2>
+    <h2 id="t-sum">還元額の合計</h2>
     <div id="sum"></div>
   </section>
 
   <section class="card" aria-label="保存">
     <p class="hint" id="savestate"></p>
     <button class="btn pri" id="save" type="button" disabled>保存する</button>
-    <p class="hint">入力は、「保存する」を押すまでスプレッドシートには記録されません(途中の内容はこの端末に残ります)。保存し直すと、その日の内容が置き換わり、前の内容は「取消」として履歴に残ります。直せるのは今日から7日前までです。</p>
   </section>
   <button class="btn dng sm" id="reset" style="align-self:flex-start">この日の入力を消す</button>
   <div class="foot2"><a class="btn sm" href="tablet.html">メニューへ戻る</a> <button class="btn sm" id="logout" type="button">ログアウト</button></div>
@@ -195,7 +194,6 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
       return '<div class="row"><div class="nm">'+esc(p.name)+(p.on?'':' <small style="color:var(--muted);font-weight:400">(未出勤)</small>')+'</div>'+
         stepper(p.id,'d','D',c.d)+stepper(p.id,'s','S',c.s)+'</div>';
     }).join('')||'<p class="hint">出勤者がいません。「全員を表示」を押してください。</p>';
-    $('ds-note').textContent='D '+yen(C.STAFF_DRINK_PRICE)+' / S '+yen(C.STAFF_SHOT_PRICE)+'(還元50%)';
     $('ds-all').textContent=S.showAll?'出勤者だけ表示':'全員を表示';
   }
   function stepper(id,k,label,v){
