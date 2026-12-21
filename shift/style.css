@@ -28,6 +28,9 @@ label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu
 .in,.sel{min-height:52px;border:2px solid var(--line);border-radius:12px;background:var(--card);padding:0 14px;font-size:18px;font-weight:700;width:100%}
 .in:focus,.sel:focus{border-color:var(--navy)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.two>*{min-width:0}
+.in,.sel{min-width:0;max-width:100%;box-sizing:border-box}
+@media(max-width:520px){.two{grid-template-columns:1fr}}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:0;border:2px solid var(--line);border-radius:12px;overflow:hidden}
 .seg button{min-height:48px;border:0;background:var(--card);font-weight:700;font-size:16px;cursor:pointer}
 .seg button[aria-pressed="true"]{background:var(--navy);color:#fff}
