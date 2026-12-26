@@ -80,6 +80,10 @@ tr.dtl td{background:color-mix(in srgb,var(--navy) 5%,transparent);padding:14px}
 .chk{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px}
 .chk input{width:22px;height:22px}
 .print-only{display:none}
+.savebar{position:sticky;bottom:0;z-index:3;background:var(--card);border-top:1px solid var(--line);padding:10px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.savebar .btn{flex:1 1 120px;padding:0 8px;white-space:nowrap}
+.savebar #refresh{flex:1 1 190px;font-size:14px}
+.savebar p{flex:1 0 100%;margin:0;min-height:1.4em;font-weight:700}
 @media (max-width:700px){.rules{grid-template-columns:1fr}.panel{grid-template-columns:1fr}}
 @media print{
   @page{size:A4 landscape;margin:12mm}
@@ -119,6 +123,8 @@ tr.dtl td{background:color-mix(in srgb,var(--navy) 5%,transparent);padding:14px}
     <div class="how"><b class="t">使い方</b>
       <ul>
         <li>スタッフの希望は、そのままシフトに載ります。</li>
+        <li><b>直したら「保存する」を押します。</b>押すまで、シートには残りません。</li>
+        <li>画面を開いたあとに出された希望は、「最新の希望を読み込む」で出ます。</li>
         <li>日付をタップすると、編集パネルが開きます。時刻の書き換え(「18」「21:30」「25」のように自由に)、外す、人の追加ができます。直すたびに、判定がその場で変わります。</li>
         <li>希望どおりでないものには、印が付きます。
           <ul>
@@ -131,8 +137,12 @@ tr.dtl td{background:color-mix(in srgb,var(--navy) 5%,transparent);padding:14px}
         <li>スタッフが再提出すると、その人の分は新しい希望に置き換わります。</li>
       </ul></div>
     <div class="msg err" id="err" role="alert" hidden></div>
-    <p class="hint" id="saved" aria-live="polite" style="min-height:1.4em"></p>
     <div class="scroll"><table class="days" id="tbl"></table></div>
+    <div class="savebar">
+      <p class="hint" id="saved" aria-live="polite"></p>
+      <button type="button" class="btn pri" id="save" disabled>保存する</button>
+      <button type="button" class="btn" id="refresh">最新の希望を読み込む</button>
+    </div>
     <div class="hint"><b class="t">判定</b>
       <ul>
         <li><b>NG</b>　次のどれか。了承では消えません。直します。
@@ -191,7 +201,7 @@ tr.dtl td{background:color-mix(in srgb,var(--navy) 5%,transparent);padding:14px}
   var D=ShiftData, $=function(i){return document.getElementById(i)};
   D.ids=Auth.ids; // 画面のID('2')と名簿のID('S002')の変換(暫定)
   $('who').textContent=S.name+'(管理者)';
-  $('logout').onclick=function(){Auth.logout();location.href=Auth.urls.login};
+  $('logout').onclick=function(){if(!discardOk('ログアウトしますか?'))return;dirty=false;Auth.logout();location.href=Auth.urls.login};
   var p0=D.defaultPeriod(); $('ym').value=p0.ym; $('half').value=p0.half;
   // スタッフ一覧はサーバー(名簿)から来る。読み込み後に applyStaff で入れ直す。
   var staff=[], everyone=[];
@@ -206,15 +216,18 @@ tr.dtl td{background:color-mix(in srgb,var(--navy) 5%,transparent);padding:14px}
   function pct(m){return (Math.min(Math.max(m,AX0),AX1)-AX0)/SPAN*100}
 
   var sub={}, st0={days:{},synced:{}}, fix={}, ack={}, rules=D.getRules(), open={};
-  var seq=0, loaded=false, cur={ym:'',half:''}, saving=false, again=false, idle=[];
+  var seq=0, loaded=false, cur={ym:'',half:''}, saving=false, dirty=false, ver=0, idle=[];
   function setSaved(t){$('saved').textContent=t||''}
   function clock(){var d=new Date();return D.pad(d.getHours())+':'+D.pad(d.getMinutes())}
+  function mark(){dirty=true;ver++;setSaved('未保存の変更があります')}
+  function discardOk(q){return !dirty||window.confirm('保存していない変更は消えます。'+q)}
+  window.addEventListener('beforeunload',function(e){if(dirty||saving){e.preventDefault();e.returnValue=''}});
   // 保存中は、期間の切り替えなどを待たせる(保存前に読み直すと、直した内容が消えるため)
   function whenIdle(fn){if(saving)idle.push(fn);else fn()}
   function flushIdle(){var l=idle;idle=[];l.forEach(function(f){f()})}
   // サーバーから読み直す。読めなかったときは loaded=false にして、空の内容で上書き保存しないようにする。
   function reload(done){
-    var ym=$('ym').value,half=$('half').value,my=++seq; open={}; loaded=false;
+    var ym=$('ym').value,half=$('half').value,my=++seq; open={}; loaded=false; dirty=false; $('save').disabled=true;
     if(!ym){sub={};st0={days:{},synced:{}};fix=st0.days;ack={};done();return}
     setSaved('読み込み中…');
     Auth.call('shift.load',{ym:ym,half:half},S.token).then(function(r){
@@ -224,24 +237,25 @@ tr.dtl td{background:color-mix(in srgb,var(--navy) 5%,transparent);padding:14px}
       Auth.setStaff(r.data.staff,r.data.lunchBackup); applyStaff();
       D.importPeriod(ym,half,r.data); rules=D.getRules();
       sub=D.list(ym,half);st0=D.getShift(ym,half,Auth.LUNCH_BACKUP);fix=st0.days;ack=D.getAck(ym,half);
-      cur={ym:ym,half:half}; loaded=true; setSaved(''); done();
+      cur={ym:ym,half:half}; loaded=true; $('save').disabled=false; setSaved(''); done();
     });
   }
   function save(){
     if(!loaded){showErr('読み込めていないため保存できません。期間を選び直してください。');return}
-    if(saving){again=true;return}
-    saving=true; setSaved('保存中…');
-    var p=D.exportPeriod(cur.ym,cur.half);
+    if(saving)return;
+    saving=true; $('save').disabled=true; showErr(''); setSaved('保存中…');
+    var p=D.exportPeriod(cur.ym,cur.half), v=ver;
     Auth.call('shift.save',{ym:cur.ym,half:cur.half,shift:p.shift,ack:p.ack},S.token).then(function(r){
-      saving=false;
+      saving=false; $('save').disabled=false;
       if(Auth.expired(r))return;
-      if(!r.ok){setSaved('');showErr('保存できませんでした: '+(r.message||'')+' もう一度操作すると、あらためて保存します。');flushIdle();return}
-      if(again){again=false;save();return}
-      setSaved('保存しました('+clock()+')'); flushIdle();
+      if(!r.ok){setSaved('未保存の変更があります');showErr('保存できませんでした: '+(r.message||'')+' もう一度「保存する」を押してください。');flushIdle();return}
+      dirty=ver!==v; // 保存中に直した分は、まだ未保存
+      setSaved(dirty?'未保存の変更があります':'保存しました('+clock()+')'); flushIdle();
     });
   }
-  function persist(){save()}
-  function persistAck(){save()}
+  // 直した内容は、まず作業用コピーに書く(保存はここから送る)。シートへは「保存する」で送る。
+  function persist(){D.saveShift(cur.ym,cur.half,st0);mark()}
+  function persistAck(){D.saveAck(cur.ym,cur.half,ack);mark()}
   function saveRulesRemote(){
     Auth.call('rules.save',{rules:rules},S.token).then(function(r){
       if(Auth.expired(r))return;
@@ -354,7 +368,13 @@ showErr('');persist();render();return}
       showErr('');x[f]=v;persist();render();
     }
   });
-  ['ym','half'].forEach(function(i){$(i).onchange=function(){showErr('');whenIdle(function(){reload(function(){renderRules();render()})})}});
+  function refresh(){reload(function(){renderRules();render()})}
+  ['ym','half'].forEach(function(i){$(i).onchange=function(){showErr('');whenIdle(function(){
+    if(!discardOk('切り替えますか?')){$('ym').value=cur.ym;$('half').value=cur.half;return}
+    refresh();
+  })}});
+  $('save').onclick=save;
+  $('refresh').onclick=function(){showErr('');whenIdle(function(){if(discardOk('読み込みますか?'))refresh()})};
   // ルール設定
   function ruleInput(id,key){$(id).onchange=function(){var v=D.parseTime(this.value);if(v==null){showErr('時刻を確認してください。');renderRules();return}showErr('');rules[key]=v;D.saveRules(rules);saveRulesRemote();renderRules();render()}}
   ruleInput('r-normal','closeNormal');ruleInput('r-fs','closeFriSat');ruleInput('r-lunch','lunchBefore');ruleInput('r-open','openAt');
