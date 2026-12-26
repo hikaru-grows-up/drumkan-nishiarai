@@ -30,6 +30,8 @@
       </ul></div>
   </section>
 
+  <section class="card" id="gapbox" aria-label="空いている日" hidden></section>
+
   <section class="card" id="days" aria-label="日ごとの希望"></section>
 
   <div class="card">
@@ -52,9 +54,11 @@
   var p0=D.defaultPeriod(); $('ym').value=p0.ym; $('half').value=p0.half;
 
   var seq=0;
+  var gaps={}, sent={}, gopen=false, pick='', ready=false, gstate='', gseq=0; // gaps[日]=[{s,e}] / sent=提出済みの内容 / pick='日:番号'
+  function showErr(m){[$('err'),$('gerr')].forEach(function(e){if(e){e.textContent=m||'';e.hidden=!m}})}
   function loadSel(){
     var ym=$('ym').value, half=$('half').value, st=$('status'), my=++seq;
-    $('err').hidden=true; sel={}; st.hidden=true;
+    $('err').hidden=true; sel={}; st.hidden=true; gaps={}; sent={}; pick=''; ready=false; gstate=''; gseq++; renderGaps();
     if(!ym){render();return}
     $('days').innerHTML='<p class="hint">読み込み中…</p>'; $('send').disabled=true; // 読み込み前に送ると、空の内容で上書きしてしまうため
     Auth.call('shift.mine',{ym:ym,half:half},S.token).then(function(r){
@@ -64,9 +68,63 @@
       $('send').disabled=false;
       var rec=r.data;
       sel=rec?JSON.parse(JSON.stringify(rec.days)):{};
+      sent=rec?rec.days:{};
       if(rec){var d=new Date(rec.at);st.hidden=false;st.textContent='提出済み('+(d.getMonth()+1)+'/'+d.getDate()+' '+D.pad(d.getHours())+':'+D.pad(d.getMinutes())+')。変更して再提出できます。'}
-      render();
+      ready=true; render();
+      if(gopen)fetchGaps(); // 開いたままなら、読み直す
     });
+  }
+  // 空き時間は、一覧を開いたときだけサーバーに聞く(提出画面を開くのを遅くしない)
+  function fetchGaps(){
+    var n=++gseq; gstate='loading'; gaps={}; pick=''; renderGaps();
+    Auth.call('shift.gaps',{ym:$('ym').value,half:$('half').value},S.token).then(function(g){
+      if(n!==gseq)return; // 閉じた・期間を変えた後の古い返事は捨てる
+      if(Auth.expired(g))return;
+      gstate=g.ok?'ok':'error'; gaps=g.ok?(g.data.days||{}):{}; renderGaps();
+    });
+  }
+  function has(list,r){return (list||[]).some(function(x){return x.s===r.s&&x.e===r.e})}
+  function chip(a,attr,label){return '<button type="button" class="chip" data-a="'+a+'" '+attr+'>'+label+'</button>'}
+  function pickerHtml(d,g){
+    var at='data-d="'+d+'"', h=chip('gput',at+' data-s="'+g.s+'" data-e="'+g.e+'"','空き全部 '+D.fmtRange(g.s,g.e));
+    D.PRESETS.forEach(function(p){
+      if(p.s>=g.s&&p.e<=g.e&&!(p.s===g.s&&p.e===g.e))h+=chip('gput',at+' data-s="'+p.s+'" data-e="'+p.e+'"',D.fmtRange(p.s,p.e));
+    });
+    return '<div class="gpick"><div class="chips">'+h+'</div><div class="rng"><input class="tin" id="g-s" aria-label="開始時刻" value="'+D.fmt(g.s)+'"><span>〜</span><input class="tin" id="g-e" aria-label="終了時刻" value="'+D.fmt(g.e)+'"></div>'+
+      '<button type="button" class="btn sm" data-a="gfree" '+at+'>この時間で入れる</button></div>';
+  }
+  function renderGaps(){
+    var box=$('gapbox'), ym=$('ym').value, ds=Object.keys(gaps).sort(function(a,b){return a-b});
+    box.hidden=!ready; if(!ready){box.innerHTML='';return}
+    var h='<button type="button" class="gtoggle" data-a="gopen" aria-expanded="'+gopen+'">'+(gopen?'▾':'▸')+' 空いている日を見る'+(gopen&&ds.length?'('+ds.length+'日)':'')+'</button>';
+    if(gopen&&gstate==='loading')h+='<p class="hint">読み込み中…</p>';
+    if(gopen&&gstate==='error')h+='<p class="hint">読み込めませんでした。閉じて、もう一度開いてください。</p>';
+    if(gopen&&gstate==='ok'&&!ds.length)h+='<p class="hint">空いている日はありません。</p>';
+    if(gopen&&ds.length){
+      var added=0;
+      h+='<p class="hint">時間を押すと、希望に入れられます。「提出する」を押すまでは、店長に届きません。</p>';
+      ds.forEach(function(d){
+        var w=D.wd(ym,+d), cls=w==='土'?'sat':(w==='日'?'sun':''), label=(+ym.slice(5,7))+'/'+d+'('+w+')';
+        gaps[d].forEach(function(g,i){
+          var k=d+':'+i;
+          h+='<button type="button" class="gslot" data-a="gsel" data-k="'+k+'" aria-expanded="'+(pick===k)+'"><b class="'+cls+'">'+label+'</b><span>'+D.fmtRange(g.s,g.e)+'</span></button>';
+          (sel[d]||[]).forEach(function(r,j){
+            if(r.s==null||r.e==null||r.s>=g.e||r.e<=g.s)return;
+            if(has(sent[d],r))h+='<p class="gmine">✓ '+D.fmtRange(r.s,r.e)+' 提出済み</p>';
+            else{added++;h+='<p class="gmine">✓ '+D.fmtRange(r.s,r.e)+' を追加(未提出) <button type="button" class="btn sm" data-a="gundo" data-d="'+d+'" data-j="'+j+'">取消</button></p>'}
+          });
+          if(pick===k)h+=pickerHtml(d,g);
+        });
+      });
+      h+='<div class="msg err" id="gerr" role="alert" hidden></div>';
+      if(added)h+='<button type="button" class="btn pri" data-a="gsend"'+($('send').disabled?' disabled':'')+'>この内容で提出する</button>';
+    }
+    box.innerHTML=h;
+  }
+  function put(d,s,e){
+    sel[d]=(sel[d]||[]).filter(function(r){return r.s!=null||r.e!=null}); // 空の行は詰める
+    if(!has(sel[d],{s:s,e:e}))sel[d].push({s:s,e:e});
+    pick=''; renderDay(d);
   }
   function rangeRow(d,i,r){
     return '<div class="rng"><input class="tin" data-d="'+d+'" data-i="'+i+'" data-k="s" inputmode="text" aria-label="'+d+'日 開始時刻" placeholder="開始" value="'+(r.s==null?'':D.fmt(r.s))+'">'+
@@ -84,9 +142,22 @@
     var ym=$('ym').value; if(!ym){$('days').innerHTML='';return}
     var pr=D.period(ym,$('half').value), h='';
     for(var d=pr.from;d<=pr.to;d++)h+=dayHtml(ym,d);
-    $('days').innerHTML=h;
+    $('days').innerHTML=h; renderGaps();
   }
-  function renderDay(d){$('day-'+d).outerHTML=dayHtml($('ym').value,d)}
+  function renderDay(d){$('day-'+d).outerHTML=dayHtml($('ym').value,d); renderGaps()}
+
+  $('gapbox').addEventListener('click',function(e){
+    var b=e.target.closest('button[data-a]'); if(!b)return;
+    var a=b.dataset.a, d=b.dataset.d; showErr('');
+    if(a==='gopen'){gopen=!gopen;pick='';if(gopen)fetchGaps();else{gseq++;renderGaps()}}
+    if(a==='gsel'){pick=pick===b.dataset.k?'':b.dataset.k;renderGaps()}
+    if(a==='gput')put(d,+b.dataset.s,+b.dataset.e);
+    if(a==='gfree'){var s=D.parseTime($('g-s').value), en=D.parseTime($('g-e').value);
+      if(s==null||en==null||s>=en){showErr('時刻を確認してください(開始は終了より前にします)。');return}
+      put(d,s,en)}
+    if(a==='gundo'){sel[d].splice(+b.dataset.j,1);if(!sel[d].length)delete sel[d];renderDay(d)}
+    if(a==='gsend')$('send').onclick();
+  });
 
   $('days').addEventListener('click',function(e){
     var b=e.target.closest('button[data-a]'); if(!b)return;
@@ -104,7 +175,7 @@
     var d=t.dataset.d,i=+t.dataset.i,k=t.dataset.k,v=D.parseTime(t.value);
     if(t.value.trim()===''){sel[d][i][k]=null;t.removeAttribute('aria-invalid');return}
     if(v==null){t.setAttribute('aria-invalid','true');sel[d][i][k]=null;return}
-    sel[d][i][k]=v;t.value=D.fmt(v);t.removeAttribute('aria-invalid');
+    sel[d][i][k]=v;t.value=D.fmt(v);t.removeAttribute('aria-invalid');renderGaps();
   });
   $('ym').onchange=loadSel; $('half').onchange=loadSel;
 
@@ -121,15 +192,15 @@
       if(ok.length){days[d]=ok;n++}
     });
     var err=$('err');
-    if(bad){err.textContent=(+ym.slice(5,7))+'/'+bad+' の時刻を確認してください(開始と終了を両方入れ、開始は終了より前にします)。';err.hidden=false;
+    if(bad){showErr((+ym.slice(5,7))+'/'+bad+' の時刻を確認してください(開始と終了を両方入れ、開始は終了より前にします)。');
       var el=$('day-'+bad);if(el&&el.scrollIntoView)el.scrollIntoView({block:'center'});return}
-    err.hidden=true;
+    showErr('');
     if(!n&&!confirm('希望日が1日もありません。このまま提出しますか?'))return;
     var btn=$('send'); btn.disabled=true; btn.textContent='送信中…';
     Auth.call('shift.submit',{ym:ym,half:$('half').value,days:days},S.token).then(function(r){
       btn.disabled=false; btn.textContent='この内容で提出する';
       if(Auth.expired(r))return;
-      if(!r.ok){err.textContent=r.message||'提出できませんでした。もう一度お試しください。';err.hidden=false;return}
+      if(!r.ok){showErr(r.message||'提出できませんでした。もう一度お試しください。');return}
       var t=$('toast');t.textContent='提出しました('+n+'日分)';t.hidden=false;setTimeout(function(){t.hidden=true},2500);
       loadSel();
     });
