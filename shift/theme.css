@@ -39,11 +39,11 @@ body{background:var(--bg);color:var(--ink);letter-spacing:.02em}
 .btn:disabled{opacity:.45}
 .head .btn,.head .back{border-color:#fff}
 .head .back{background:var(--coral)!important;color:#fff!important;border:2px solid #fff;letter-spacing:.04em}
-.big{color:#fff!important}
+button.big{color:#fff!important}
 .link{border-color:var(--ink)}
 
 /* 入力・選択 */
-.in,.sel,.tin{border-color:#bdbdbd;border-radius:10px}
+.in,.sel,.tin{border-color:#bdbdbd;border-radius:10px;color:var(--ink)}
 .in:focus,.sel:focus,.tin:focus{border-color:var(--coral)!important}
 .seg,.seg button{border-color:var(--ink)}
 .seg{border:2px solid var(--ink)}
