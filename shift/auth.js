@@ -101,15 +101,20 @@
   // 戻り値: Promise<{ok:true, session} | {ok:false, msg}>
   function login(email, password) {
     if (!email || !password) return Promise.resolve({ ok: false, msg: 'Gmailとパスワードを入れてください。' });
-    return call('auth.login', { email: email, password: password }).then(function (r) {
-      if (!r.ok) return { ok: false, msg: r.message || 'ログインできませんでした。' };
-      var d = r.data;
-      // 管理者かどうかは、GAS側の名簿の「権限」で決まる(ここでは受け取るだけ)
-      var s = { id: ids.fromGas(d.id), gasId: d.id, name: d.name,
-        role: d.role === 'admin' ? 'admin' : (d.role === 'tablet' ? 'tablet' : 'user'), exp: d.exp, token: d.token };
-      sessionStorage.setItem(SKEY, JSON.stringify(s));
-      return { ok: true, session: s };
-    });
+    return call('auth.login', { email: email, password: password }).then(accept);
+  }
+  // Googleでログイン。credential は Google が発行したIDトークン(確認はGAS側で行う)
+  function loginGoogle(credential) {
+    return call('auth.google', { credential: credential }).then(accept);
+  }
+  function accept(r) {
+    if (!r.ok) return { ok: false, msg: r.message || 'ログインできませんでした。' };
+    var d = r.data;
+    // 管理者かどうかは、GAS側の名簿の「権限」で決まる(ここでは受け取るだけ)
+    var s = { id: ids.fromGas(d.id), gasId: d.id, name: d.name,
+      role: d.role === 'admin' ? 'admin' : (d.role === 'tablet' ? 'tablet' : 'user'), exp: d.exp, token: d.token };
+    sessionStorage.setItem(SKEY, JSON.stringify(s));
+    return { ok: true, session: s };
   }
   function session() {
     var s; try { s = JSON.parse(sessionStorage.getItem(SKEY)); } catch (e) {}
@@ -153,6 +158,6 @@
     });
     if (lb && lb.main && lb.sub) root.Auth.LUNCH_BACKUP = { main: ids.fromGas(lb.main), sub: ids.fromGas(lb.sub) };
   }
-  root.Auth = { urls: URLS, home: home, setStaff: setStaff, ids: ids, expired: expired, login: login, session: session, logout: logout, guard: guard, call: call,
+  root.Auth = { urls: URLS, home: home, setStaff: setStaff, ids: ids, expired: expired, login: login, loginGoogle: loginGoogle, session: session, logout: logout, guard: guard, call: call,
     swr: swr, cacheGet: cacheGet, cachePut: cachePut, send: send, cancel: cancel, pending: pending, onQueue: onQueue, USERS: USERS, LUNCH_BACKUP: LUNCH_BACKUP };
 })(this);

@@ -16,6 +16,7 @@
     <label class="f">パスワード<input class="in" id="pin" type="password" autocomplete="current-password"></label>
     <div class="msg err" id="err" role="alert" hidden></div>
     <button class="btn pri" type="submit">ログイン</button>
+    <div class="gbox" id="gbox" hidden><p class="or">または</p><div class="gbtn" id="gbtn"></div></div>
     <p class="hint">管理者は管理メニュー、スタッフはシフト提出、店舗タブレットはタブレット画面へ進みます。</p>
   </form>
 
@@ -26,15 +27,42 @@
 (function(){
   var $=function(i){return document.getElementById(i)};
   if(Auth.session()){location.replace(Auth.home(Auth.session().role));return}
+  function showErr(m){$('err').textContent=m;$('err').hidden=false}
   $('form').onsubmit=function(e){
     e.preventDefault();
     var btn=e.target.querySelector('button[type=submit]');btn.disabled=true;btn.textContent='確認中…';
     Auth.login($('uid').value.trim(),$('pin').value).then(function(r){
       btn.disabled=false;btn.textContent='ログイン';
-      if(!r.ok){$('err').textContent=r.msg;$('err').hidden=false;$('pin').value='';return}
+      if(!r.ok){showErr(r.msg);$('pin').value='';return}
       location.href=Auth.home(r.session.role);
     });
   };
+
+  /* Googleでログイン: クライアントID(config.js)が入っているときだけボタンを出す */
+  var cid=(window.APP_CONFIG||{}).GOOGLE_CLIENT_ID;
+  if(!cid)return;
+  // LINEの中のブラウザは、Googleがログインを拒否する
+  if(/ Line\//i.test(navigator.userAgent)){
+    $('gbtn').innerHTML='<p class="hint">LINEの中では、Googleでのログインは使えません。SafariかChromeで開いてください。</p>';
+    $('gbox').hidden=false;return;
+  }
+  function onGoogle(res){
+    $('err').hidden=true;
+    Auth.loginGoogle(res.credential).then(function(r){
+      if(!r.ok){showErr(r.msg);return}
+      location.href=Auth.home(r.session.role);
+    });
+  }
+  function setup(){
+    $('gbox').hidden=false;
+    google.accounts.id.initialize({client_id:cid,callback:onGoogle});
+    google.accounts.id.renderButton($('gbtn'),{theme:'outline',size:'large',text:'signin_with',locale:'ja',
+      width:Math.min(400,$('gbtn').clientWidth||300)});
+  }
+  if(window.google&&google.accounts){setup();return}
+  var sc=document.createElement('script');
+  sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.onload=setup; // 読めなければ、ボタンは出ないまま
+  document.head.appendChild(sc);
 })();
 </script>
 </body>
