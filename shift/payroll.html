@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ドラム缶 給与明細</title>
+<link rel="stylesheet" href="style.css">
+<style>
+[hidden]{display:none !important}
+.nav{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
+.slip h2{border:0;padding:0;text-align:center;letter-spacing:.3em}
+.meta{display:flex;flex-wrap:wrap;gap:4px 20px;font-weight:700;margin:0}
+.boxes{display:flex;flex-wrap:wrap;gap:4px}
+.boxes div{flex:1 1 104px;border:1px solid var(--line);padding:4px 8px}
+.boxes span{display:block;font-size:11px;color:var(--muted)}
+.boxes b{display:block;text-align:right;font-size:17px;font-variant-numeric:tabular-nums}
+.boxes .sum b{font-size:20px}
+.scroll{overflow-x:auto}
+table.d{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+table.d th,table.d td{border:1px solid var(--line);padding:5px 4px;text-align:right;white-space:nowrap}
+table.d th{background:var(--bg);text-align:center;font-size:12px}
+table.d tbody tr{cursor:pointer}
+table.d td button{font:inherit;border:0;background:none;color:inherit;text-decoration:underline;cursor:pointer;padding:0 2px}
+table.d tr.ed td{background:var(--warn-soft)}
+table.d tr.ng td{background:var(--danger-soft)}
+dialog{border:2px solid var(--ink);border-radius:16px;padding:16px;width:min(360px,92vw)}
+dialog form{display:flex;flex-direction:column;gap:10px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.savebar{position:sticky;bottom:0;background:var(--bg);padding:8px 0;display:flex;gap:8px;flex-wrap:wrap}
+.savebar .btn{flex:1;min-width:140px}
+@media print{
+  @page{size:A4 portrait;margin:8mm}
+  body{background:#fff}
+  .noprint,.head{display:none !important}
+  main.wrap{max-width:none;padding:0;gap:0}
+  .slip{border:0;box-shadow:none;padding:0;gap:6px}
+  .boxes div{flex-basis:17%;padding:2px 6px}
+  .boxes b,.boxes .sum b{font-size:13px}
+  table.d{font-size:10px}
+  table.d th,table.d td{padding:1px 3px;font-size:10px}
+  table.d tr td{background:none !important}
+  table.d td button{text-decoration:none}
+}
+</style>
+<link rel="stylesheet" href="theme.css">
+</head>
+<body>
+<main class="wrap wide">
+  <header class="head">
+    <div><small>ドラム缶　西新井店</small><h1>給与明細</h1></div>
+    <div class="hr"><a class="back" href="../index.html">◀ 管理者メニュー</a><div class="who"><span id="who"></span><br><button class="btn sm" id="logout">ログアウト</button></div></div>
+  </header>
+
+  <section class="card noprint">
+    <div class="nav">
+      <label class="f" style="flex:1;min-width:150px">対象月<input class="in" type="month" id="ym"></label>
+      <label class="f" style="flex:1;min-width:150px">名前<select class="sel" id="staff"></select></label>
+    </div>
+    <div class="msg err" id="err" role="alert" hidden></div>
+    <p class="hint" id="loading" aria-live="polite"></p>
+  </section>
+
+  <section class="card slip" id="slip" hidden>
+    <h2>支払明細書</h2>
+    <p class="meta" id="meta"></p>
+    <div class="boxes" id="times"></div>
+    <div class="boxes" id="money"></div>
+    <p class="msg err noprint" id="warn" hidden></p>
+    <p class="hint noprint">日付の行を押すと直せます。色の付いた行は直した日です。</p>
+    <div class="scroll"><table class="d" id="days"></table></div>
+    <p class="meta" id="memoview" hidden></p>
+  </section>
+
+  <section class="card noprint" id="monthbox" hidden>
+    <h2>この月の直し</h2>
+    <div class="two">
+      <label class="f">時給(円)<input class="in" id="rate" inputmode="numeric"></label>
+      <label class="f">交通費(円)<input class="in" id="transport" inputmode="numeric"></label>
+      <label class="f">調整額(円・引くときは-)<input class="in" id="adjust" inputmode="text"></label>
+      <label class="f">メモ(明細に出ます)<input class="in" id="memo" maxlength="200"></label>
+    </div>
+    <p class="hint" id="who2"></p>
+    <button class="btn sm dng" type="button" id="resetall" hidden>この人のこの月の直しをすべて消して、元に戻す</button>
+  </section>
+
+  <div class="savebar noprint" id="bar" hidden>
+    <button class="btn pri" type="button" id="save" disabled>直しを保存する</button>
+    <button class="btn" type="button" id="pdf">PDFにする(印刷)</button>
+  </div>
+</main>
+
+<dialog id="dlg">
+  <form method="dialog" id="dform">
+    <h2 id="dtitle"></h2>
+    <p class="hint" id="dsrc"></p>
+    <div class="two">
+      <label class="f">出社<input class="in" id="din" placeholder="18:00"></label>
+      <label class="f">退社<input class="in" id="dout" placeholder="25:00"></label>
+      <label class="f">休憩(分)<input class="in" id="dbrk" inputmode="numeric"></label>
+      <label class="f">その他手当(円)<input class="in" id="dother" inputmode="numeric"></label>
+    </div>
+    <label><input type="checkbox" id="doff"> この日は出勤なしにする</label>
+    <p class="hint">深夜の1時は「25:00」でも「1:00」でも入ります。</p>
+    <div class="msg err" id="derr" role="alert" hidden></div>
+    <button class="btn pri" type="submit" id="dok">この内容にする</button>
+    <button class="btn" type="button" id="dcancel">やめる</button>
+    <button class="btn dng sm" type="button" id="dreset" hidden>この日を元に戻す</button>
+  </form>
+</dialog>
+
+<script src="config.js"></script>
+<script src="auth.js"></script>
+<script src="../payroll.js"></script>
+<script>
+(function(){
+  var S=Auth.guard('admin'); if(!S)return;
+  var $=function(i){return document.getElementById(i)}, C=PayrollCalc;
+  function pad(n){return n<10?'0'+n:''+n}
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function yen(n){return (n<0?'-':'')+'¥'+Math.abs(n).toLocaleString('ja-JP')}
+  function hm(m){return m==null?'':Math.floor(m/60)+':'+pad(m%60)}
+  function clock(m){return m==null?'':hm(m%1440)}
+  function parseHm(t){var m=/^\s*(\d{1,2})[:：](\d{2})\s*$/.exec(t);return m&&+m[2]<60&&+m[1]<=36?+m[1]*60+ +m[2]:null}
+  var W='日月火水木金土';
+  var data=null, person=null, canReset=false, pending={}, seq=0, busy=false, editing='';
+
+  $('who').textContent=S.name+'(管理者)';
+  $('logout').onclick=function(){if(!leave())return;pending={};Auth.logout();location.href=Auth.urls.login};
+  function dirty(){return Object.keys(pending).length>0}
+  function leave(){return !dirty()||confirm('保存していない直しがあります。捨ててよいですか?')}
+  window.addEventListener('beforeunload',function(e){if(dirty()){e.preventDefault();e.returnValue=''}});
+
+  // 保存してある直し + まだ保存していない直し
+  function edits(){
+    var out=JSON.parse(JSON.stringify((person&&person.edits)||{}));
+    Object.keys(pending).forEach(function(k){
+      if(k!=='days'){out[k]=pending[k];return}
+      out.days=out.days||{};
+      Object.keys(pending.days).forEach(function(d){out.days[d]=Object.assign({},out.days[d],pending.days[d])});
+    });
+    return out;
+  }
+  function calc(){return C.month({dates:data.dates,days:person.days,rate:person.rate,edits:edits()})}
+
+  function fail(x){if(!Auth.expired(x)){$('err').textContent=x.message||'うまくいきませんでした';$('err').hidden=false}}
+  function load(){
+    var ym=$('ym').value, sid=$('staff').value, v=++seq; if(!ym)return;
+    person=null;pending={};show();
+    $('err').hidden=true;$('loading').textContent='読み込み中…';
+    Auth.call('payroll.get',{ym:ym,staffId:sid},S.token).then(function(x){
+      if(v!==seq)return;
+      $('loading').textContent='';
+      if(!x.ok){if(x.error==='not_found'){$('staff').value='';load();return}fail(x);return}
+      data=x.data;canReset=data.canReset;person=data.person||null;
+      $('staff').innerHTML='<option value="">選んでください</option>'+data.staff.map(function(p){return '<option value="'+esc(p.id)+'">'+esc(p.name)+(p.worked?'':'(記録なし)')+'</option>'}).join('');
+      $('staff').value=person?person.id:'';
+      fillMonth();show();
+    });
+  }
+  function fillMonth(){
+    if(!person)return;
+    var e=person.edits||{};
+    $('rate').value=e.rate!=null?e.rate:person.rate;
+    $('transport').value=e.transport||0;$('adjust').value=e.adjust||0;$('memo').value=e.memo||'';
+    $('who2').textContent=person.updatedAt?'最後に直した人: '+person.updatedBy+' ('+person.updatedAt+')':'まだ直していません。';
+    $('resetall').hidden=!(canReset&&person.edits);
+  }
+  function box(label,v,cls){return '<div class="'+(cls||'')+'"><span>'+label+'</span><b>'+v+'</b></div>'}
+  function show(){
+    ['slip','monthbox','bar'].forEach(function(i){$(i).hidden=!person});
+    if(!person)return;
+    var r=calc(), t=r.total, y=data.ym.split('-');
+    $('meta').innerHTML='<span>'+y[0]+'年'+(+y[1])+'月</span><span>社員ID '+esc(person.id)+'</span><span>氏名 '+esc(person.name)+'</span><span>所属 ドラム缶　西新井店</span><span>時給 '+yen(t.rate)+'</span>';
+    $('times').innerHTML=box('総就業時間',hm(t.work))+box('早朝割増時間',hm(t.early))+box('深夜割増時間',hm(t.night))+box('残業割増時間',hm(t.over));
+    $('money').innerHTML=box('基本給',yen(t.basePay))+box('早朝割増',yen(t.earlyPay))+box('深夜割増',yen(t.nightPay))+box('残業割増',yen(t.overPay))+box('消費税',yen(t.tax))+
+      box('その他手当',yen(t.other))+box('交通費',yen(t.transport))+(t.adjust?box('調整額',yen(t.adjust)):'')+box('出勤日数',t.days)+box('支払総額',yen(t.total),'sum')+box('税込支払総額',yen(t.totalWithTax),'sum');
+    var open=[];
+    $('days').innerHTML='<thead><tr><th>日</th><th>曜</th><th>出社</th><th>退社</th><th>休憩</th><th>開始</th><th>終了</th><th>基本</th><th>早朝</th><th>深夜</th><th>残業</th><th>手当</th></tr></thead><tbody>'+
+      r.rows.map(function(x){
+        var d=+x.date.slice(8), w=W[new Date(x.date.replace(/\//g,'-')+'T00:00:00Z').getUTCDay()], worked=x.start!=null;
+        if(x.open)open.push(d+'日');
+        return '<tr data-d="'+x.date+'" class="'+(x.open?'ng':x.edited?'ed':'')+'"><td><button type="button" aria-label="'+d+'日を直す">'+d+'</button></td><td>'+w+'</td><td>'+clock(x.rawIn)+'</td><td>'+clock(x.rawOut)+'</td><td>'+(x.brk?hm(x.brk):'')+'</td><td>'+hm(x.start)+'</td><td>'+hm(x.end)+'</td><td>'+(worked?hm(x.work):'')+'</td><td>'+(worked?hm(x.early):'')+'</td><td>'+(worked?hm(x.night):'')+'</td><td>'+(x.over?hm(x.over):'')+'</td><td>'+(x.other?x.other.toLocaleString('ja-JP'):'')+'</td></tr>';
+      }).join('')+'</tbody>';
+    $('warn').hidden=!open.length;
+    $('warn').textContent='出社か退社がない日があります('+open.join('、')+')。時間に入っていないので、直してください。';
+    var memo=edits().memo; $('memoview').hidden=!memo; $('memoview').textContent=memo?'メモ: '+memo:'';
+    $('save').disabled=busy||!dirty();
+    $('save').textContent=busy?'保存中…':(dirty()?'直しを保存する':'保存する直しはありません');
+  }
+
+  // 月の直し: 変えた項目だけを保存対象にする
+  [['rate',/^\d{1,5}$/],['transport',/^\d{1,7}$/],['adjust',/^-?\d{1,7}$/],['memo',null]].forEach(function(f){
+    $(f[0]).addEventListener('change',function(){
+      var k=f[0], v=this.value.trim(), e=person.edits||{};
+      if(f[1]){
+        if(v===''&&k!=='rate')v='0';
+        if(!f[1].test(v)){alert('数字で入れてください');fillMonth();delete pending[k];show();return}
+        v=+v;
+      }
+      var saved=k==='rate'?(e.rate!=null?e.rate:person.rate):(k==='memo'?(e.memo||''):(e[k]||0));
+      if(v===saved)delete pending[k];else pending[k]=v;
+      show();
+    });
+  });
+
+  // 1日の直し
+  function openDay(date){
+    editing=date;
+    var row=calc().rows.filter(function(x){return x.date===date})[0], src=person.days[date]||{}, e=(edits().days||{})[date]||{};
+    $('dtitle').textContent=(+date.slice(5,7))+'月'+(+date.slice(8))+'日';
+    var brk=0;(src.breaks||[]).forEach(function(b){brk+=b[1]-b[0]});
+    $('dsrc').textContent='打刻: '+(src['in']==null?'なし':clock(src['in']))+' 〜 '+(src.out==null?'なし':clock(src.out))+' / 休憩 '+brk+'分 / ドリンク還元 '+yen(src.other||0);
+    $('din').value=e.off?'':clock(row.rawIn);$('dout').value=e.off?'':hm(row.rawOut);
+    $('dbrk').value=row.brk;$('dother').value=row.other;$('doff').checked=!!e.off;
+    $('dreset').hidden=!(canReset&&((person.edits||{}).days||{})[date]);
+    $('derr').hidden=true;
+    $('dlg').dataset.first=JSON.stringify(values());
+    $('dlg').showModal();
+  }
+  function values(){return {i:$('din').value.trim(),o:$('dout').value.trim(),b:$('dbrk').value.trim(),t:$('dother').value.trim(),f:$('doff').checked}}
+  $('days').addEventListener('click',function(ev){var tr=ev.target.closest('tr[data-d]');if(tr&&!busy)openDay(tr.dataset.d)});
+  $('dcancel').onclick=function(){$('dlg').close()};
+  $('dform').addEventListener('submit',function(ev){
+    ev.preventDefault();
+    var a=JSON.parse($('dlg').dataset.first), b=values(), c={}, bad='';
+    function time(k,v){var m=parseHm(v);if(m==null)bad='時刻は 18:00 の形で入れてください';else c[k]=m}
+    function num(k,v){if(!/^\d{1,7}$/.test(v))bad='休憩と手当は数字で入れてください';else c[k]=+v}
+    if(b.i!==a.i)time('in',b.i);
+    if(b.o!==a.o)time('out',b.o);
+    if(b.b!==a.b)num('brk',b.b);
+    if(b.t!==a.t)num('other',b.t);
+    if(b.f!==a.f)c.off=b.f;
+    // 退社が出社より前なら、日付をまたいでいる
+    var i=c['in']!=null?c['in']:parseHm(b.i), o=c.out!=null?c.out:parseHm(b.o);
+    if(!bad&&(c['in']!=null||c.out!=null)&&i!=null&&o!=null&&o<=i)c.out=o+1440;
+    if(c.out>2160||c.brk>1440)bad='時刻か休憩が大きすぎます';
+    if(bad){$('derr').textContent=bad;$('derr').hidden=false;return}
+    if(Object.keys(c).length){
+      pending.days=pending.days||{};
+      pending.days[editing]=Object.assign({},pending.days[editing],c);
+    }
+    $('dlg').close();show();
+  });
+
+  $('save').onclick=function(){
+    if(busy||!dirty())return;
+    busy=true;show();$('err').hidden=true;
+    Auth.call('payroll.save',{ym:data.ym,staffId:person.id,edits:pending},S.token).then(function(x){
+      busy=false;
+      if(!x.ok){fail(x);show();alert(x.message||'保存できませんでした');return}
+      pending={};load();
+    });
+  };
+  function reset(date){
+    if(!confirm((date?'この日の直し':'この月の直しすべて')+'を消して、打刻から計算した内容に戻します。よろしいですか?'))return;
+    Auth.call('payroll.reset',{ym:data.ym,staffId:person.id,date:date},S.token).then(function(x){
+      if(!x.ok){fail(x);alert(x.message||'戻せませんでした');return}
+      $('dlg').close();pending={};load();
+    });
+  }
+  $('dreset').onclick=function(){reset(editing)};
+  $('resetall').onclick=function(){reset('')};
+  $('pdf').onclick=function(){
+    if(dirty()&&!confirm('保存していない直しも印刷されます。よろしいですか?'))return;
+    var old=document.title;document.title='給与明細_'+data.ym.replace('-','')+'_'+person.name;
+    window.print();document.title=old;
+  };
+  $('ym').onchange=function(){if(!leave()){this.value=data.ym;return}pending={};load()};
+  $('staff').onchange=function(){if(!leave()){this.value=person.id;return}pending={};load()};
+  var now=new Date(Date.now()-6*3600000);$('ym').value=now.getFullYear()+'-'+pad(now.getMonth()+1);
+  load();
+})();
+</script>
+</body>
+</html>
