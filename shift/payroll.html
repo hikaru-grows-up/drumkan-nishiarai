@@ -89,7 +89,8 @@ dialog form{display:flex;flex-direction:column;gap:10px}
 
   <div class="savebar noprint" id="bar" hidden>
     <button class="btn pri" type="button" id="save" disabled>直しを保存する</button>
-    <button class="btn" type="button" id="pdf">PDFにする(印刷)</button>
+    <button class="btn" type="button" id="pdf">PDFをダウンロード</button>
+    <button class="btn" type="button" id="xlsx">Excelをダウンロード</button>
   </div>
 </main>
 
@@ -115,6 +116,7 @@ dialog form{display:flex;flex-direction:column;gap:10px}
 <script src="config.js"></script>
 <script src="auth.js"></script>
 <script src="../payroll.js"></script>
+<script src="../slip.js"></script>
 <script>
 (function(){
   var S=Auth.guard('admin'); if(!S)return;
@@ -209,7 +211,7 @@ dialog form{display:flex;flex-direction:column;gap:10px}
       '<tfoot><tr><th colspan="7">合計</th><td>'+hm(t.work)+'</td><td>'+hm(t.early)+'</td><td>'+hm(t.night)+'</td><td>'+hm(t.over)+'</td><td>'+num(t.other)+'</td><td></td><td></td></tr></tfoot></table>'+
       (t.adjust?'<p class="extra">調整額 '+num(t.adjust)+'(支払総額に含みます)</p>':'')+
       (memo?'<p class="extra">メモ: '+esc(memo)+'</p>':'')+
-      '<div class="foot">ドラム缶　西新井店<br>〒123-0845 東京都西新井本町５丁目８−１０ 1F</div>';
+      '<div class="foot">'+SHOP+'<br>'+ADDRESS+'</div>';
     fit();
     $('warn').hidden=!open.length;
     $('warn').textContent='出社か退社がない日があります('+open.join('、')+')。時間に入っていないので、直してください。';
@@ -289,10 +291,29 @@ dialog form{display:flex;flex-direction:column;gap:10px}
   }
   $('dreset').onclick=function(){reset(editing)};
   $('resetall').onclick=function(){reset('')};
+  var SHOP='ドラム缶　西新井店', ADDRESS='〒123-0845 東京都西新井本町５丁目８−１０ 1F';
+  function slip(){
+    if(dirty()&&!confirm('保存していない直しも入ります。よろしいですか?'))return null;
+    var r=calc(), y=data.ym.split('-');
+    return SlipFile.model({year:+y[0],month:+y[1],name:person.name,shop:SHOP,address:ADDRESS,rows:r.rows,total:r.total,memo:edits().memo,holiday:C.holiday});
+  }
+  function download(bytes,type,ext){
+    var a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([bytes],{type:type}));
+    a.download='給与明細_'+data.ym.replace('-','')+'_'+person.name+'.'+ext;
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(function(){URL.revokeObjectURL(a.href)},60000);
+  }
   $('pdf').onclick=function(){
-    if(dirty()&&!confirm('保存していない直しも印刷されます。よろしいですか?'))return;
-    var old=document.title;document.title='給与明細_'+data.ym.replace('-','')+'_'+person.name;
-    window.print();document.title=old;
+    var m=slip(); if(!m)return;
+    var cv=document.createElement('canvas');SlipFile.draw(cv,m);
+    var b=atob(cv.toDataURL('image/jpeg',.95).split(',')[1]), j=new Uint8Array(b.length);
+    for(var i=0;i<b.length;i++)j[i]=b.charCodeAt(i);
+    download(SlipFile.pdf(j,cv.width,cv.height),'application/pdf','pdf');
+  };
+  $('xlsx').onclick=function(){
+    var m=slip(); if(!m)return;
+    download(SlipFile.xlsx(m,'明細'),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','xlsx');
   };
   $('ym').onchange=function(){if(!leave()){this.value=data.ym;return}pending={};load()};
   $('staff').onchange=function(){if(!leave()){this.value=person.id;return}pending={};load()};
