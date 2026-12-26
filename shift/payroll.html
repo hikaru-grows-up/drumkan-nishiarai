@@ -8,38 +8,47 @@
 <style>
 [hidden]{display:none !important}
 .nav{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
-.slip h2{border:0;padding:0;text-align:center;letter-spacing:.3em}
-.meta{display:flex;flex-wrap:wrap;gap:4px 20px;font-weight:700;margin:0}
-.boxes{display:flex;flex-wrap:wrap;gap:4px}
-.boxes div{flex:1 1 104px;border:1px solid var(--line);padding:4px 8px}
-.boxes span{display:block;font-size:11px;color:var(--muted)}
-.boxes b{display:block;text-align:right;font-size:17px;font-variant-numeric:tabular-nums}
-.boxes .sum b{font-size:20px}
+/* 明細はオーナーのスプレッドシートと同じ見た目(幅828px)。画面が狭いときは縮めて、それでも入らなければ横にスクロール */
 .scroll{overflow-x:auto}
-table.d{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
-table.d th,table.d td{border:1px solid var(--line);padding:5px 4px;text-align:right;white-space:nowrap}
-table.d th{background:var(--bg);text-align:center;font-size:12px}
-table.d tbody tr{cursor:pointer}
-table.d td button{font:inherit;border:0;background:none;color:inherit;text-decoration:underline;cursor:pointer;padding:0 2px}
-table.d tr.ed td{background:var(--warn-soft)}
-table.d tr.ng td{background:var(--danger-soft)}
+.paper{width:828px;margin:0 auto;background:#fff;color:#000;font:13px/1.25 Arial,"Noto Sans JP","Yu Gothic",Meiryo,sans-serif;letter-spacing:0;font-variant-numeric:tabular-nums;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.paper table{border-collapse:collapse;table-layout:fixed}
+.paper th,.paper td{height:24px;padding:0 2px;border:1px solid #000;text-align:center;font-weight:400;overflow:hidden}
+.paper th{background:#969696;font-weight:700}
+.ptop{display:grid;grid-template-columns:150px 1fr 150px;align-items:start;margin-bottom:18px}
+.ptop .ym{display:flex;justify-content:space-around;font-weight:700;border-bottom:3px double #000;padding:4px 0 2px}
+.ptop .ttl{text-align:center;font-size:24px}
+.info{margin-bottom:24px}
+.sum{width:828px;margin-bottom:24px}
+.sum td{background:#c0c0c0}
+.days{width:828px}
+.days thead th{font-weight:700;line-height:1.2}
+.days td.pday{background:#ff9;font-size:14px}
+.days td.sat{color:#00f}
+.days td.hol{color:#e00}
+.days td.calc{background:#c0c0c0}
+.days tbody tr{cursor:pointer}
+.days td button{font:inherit;color:inherit;border:0;background:none;width:100%;height:100%;padding:0;cursor:pointer}
+.days tfoot th{background:#808080;letter-spacing:8em;padding-left:8em}
+.days tfoot td{background:#c0c0c0}
+.foot{text-align:center;margin:6px 0 0 440px;line-height:1.8}
+.extra{margin:8px 0 0;font-weight:700}
+@media screen{
+  .days tr.ed td:not(.pday):not(.calc){background:var(--warn-soft)}
+  .days tr.ng td:not(.pday){background:var(--danger-soft)}
+}
 dialog{border:2px solid var(--ink);border-radius:16px;padding:16px;width:min(360px,92vw)}
 dialog form{display:flex;flex-direction:column;gap:10px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .savebar{position:sticky;bottom:0;background:var(--bg);padding:8px 0;display:flex;gap:8px;flex-wrap:wrap}
-.savebar .btn{flex:1;min-width:140px}
+.savebar .btn{flex:1;min-width:140px;font-size:15px}
 @media print{
   @page{size:A4 portrait;margin:8mm}
   body{background:#fff}
   .noprint,.head{display:none !important}
-  main.wrap{max-width:none;padding:0;gap:0}
-  .slip{border:0;box-shadow:none;padding:0;gap:6px}
-  .boxes div{flex-basis:17%;padding:2px 6px}
-  .boxes b,.boxes .sum b{font-size:13px}
-  table.d{font-size:10px}
-  table.d th,table.d td{padding:1px 3px;font-size:10px}
-  table.d tr td{background:none !important}
-  table.d td button{text-decoration:none}
+  main.wrap{display:block;max-width:none;padding:0}
+  .slip{border:0;box-shadow:none;padding:0}
+  .scroll{overflow:visible}
+  .paper{zoom:.87 !important}
 }
 </style>
 <link rel="stylesheet" href="theme.css">
@@ -61,14 +70,9 @@ dialog form{display:flex;flex-direction:column;gap:10px}
   </section>
 
   <section class="card slip" id="slip" hidden>
-    <h2>支払明細書</h2>
-    <p class="meta" id="meta"></p>
-    <div class="boxes" id="times"></div>
-    <div class="boxes" id="money"></div>
     <p class="msg err noprint" id="warn" hidden></p>
     <p class="hint noprint">日付の行を押すと直せます。色の付いた行は直した日です。</p>
-    <div class="scroll"><table class="d" id="days"></table></div>
-    <p class="meta" id="memoview" hidden></p>
+    <div class="scroll"><div class="paper" id="paper"></div></div>
   </section>
 
   <section class="card noprint" id="monthbox" hidden>
@@ -165,25 +169,50 @@ dialog form{display:flex;flex-direction:column;gap:10px}
     $('who2').textContent=person.updatedAt?'最後に直した人: '+person.updatedBy+' ('+person.updatedAt+')':'まだ直していません。';
     $('resetall').hidden=!(canReset&&person.edits);
   }
-  function box(label,v,cls){return '<div class="'+(cls||'')+'"><span>'+label+'</span><b>'+v+'</b></div>'}
+  function num(n){return n.toLocaleString('ja-JP')}
+  // 画面の幅に合わせて縮める(印刷のときはCSSが優先)
+  function fit(){var p=$('paper'),w=p.parentNode.clientWidth;if(w)p.style.zoom=Math.max(.6,Math.min(1,w/828))}
+  window.addEventListener('resize',fit);
+  function cols(a){return '<colgroup>'+a.map(function(w){return '<col style="width:'+w+'px">'}).join('')+'</colgroup>'}
+  function sumRow(labels,values){return '<tr>'+labels.map(function(l){return '<th>'+l+'</th>'}).join('')+'</tr><tr>'+values.map(function(v){return '<td>'+v+'</td>'}).join('')+'</tr>'}
   function show(){
     ['slip','monthbox','bar'].forEach(function(i){$(i).hidden=!person});
     if(!person)return;
-    var r=calc(), t=r.total, y=data.ym.split('-');
-    $('meta').innerHTML='<span>'+y[0]+'年'+(+y[1])+'月</span><span>社員ID '+esc(person.id)+'</span><span>氏名 '+esc(person.name)+'</span><span>所属 ドラム缶　西新井店</span><span>時給 '+yen(t.rate)+'</span>';
-    $('times').innerHTML=box('総就業時間',hm(t.work))+box('早朝割増時間',hm(t.early))+box('深夜割増時間',hm(t.night))+box('残業割増時間',hm(t.over));
-    $('money').innerHTML=box('基本給',yen(t.basePay))+box('早朝割増',yen(t.earlyPay))+box('深夜割増',yen(t.nightPay))+box('残業割増',yen(t.overPay))+box('消費税',yen(t.tax))+
-      box('その他手当',yen(t.other))+box('交通費',yen(t.transport))+(t.adjust?box('調整額',yen(t.adjust)):'')+box('出勤日数',t.days)+box('支払総額',yen(t.total),'sum')+box('税込支払総額',yen(t.totalWithTax),'sum');
-    var open=[];
-    $('days').innerHTML='<thead><tr><th>日</th><th>曜</th><th>出社</th><th>退社</th><th>休憩</th><th>開始</th><th>終了</th><th>基本</th><th>早朝</th><th>深夜</th><th>残業</th><th>手当</th></tr></thead><tbody>'+
-      r.rows.map(function(x){
-        var d=+x.date.slice(8), w=W[new Date(x.date.replace(/\//g,'-')+'T00:00:00Z').getUTCDay()], worked=x.start!=null;
-        if(x.open)open.push(d+'日');
-        return '<tr data-d="'+x.date+'" class="'+(x.open?'ng':x.edited?'ed':'')+'"><td><button type="button" aria-label="'+d+'日を直す">'+d+'</button></td><td>'+w+'</td><td>'+clock(x.rawIn)+'</td><td>'+clock(x.rawOut)+'</td><td>'+(x.brk?hm(x.brk):'')+'</td><td>'+hm(x.start)+'</td><td>'+hm(x.end)+'</td><td>'+(worked?hm(x.work):'')+'</td><td>'+(worked?hm(x.early):'')+'</td><td>'+(worked?hm(x.night):'')+'</td><td>'+(x.over?hm(x.over):'')+'</td><td>'+(x.other?x.other.toLocaleString('ja-JP'):'')+'</td></tr>';
-      }).join('')+'</tbody>';
+    var r=calc(), t=r.total, y=data.ym.split('-'), open=[];
+    var body=r.rows.map(function(x){
+      var d=+x.date.slice(8), w=new Date(x.date.replace(/\//g,'-')+'T00:00:00Z').getUTCDay(), worked=x.start!=null;
+      var color=w===0||C.holiday(x.date)?' hol':(w===6?' sat':'');
+      if(x.open)open.push(d+'日');
+      function td(v){return '<td>'+v+'</td>'}
+      function gray(v){return '<td class="calc">'+v+'</td>'}
+      return '<tr data-d="'+x.date+'" class="'+(x.open?'ng':x.edited?'ed':'')+'">'+
+        '<td class="pday'+color+'"><button type="button" aria-label="'+d+'日を直す">'+d+'</button></td><td class="pday'+color+'">'+W[w]+'</td>'+
+        td(clock(x.rawIn))+td(clock(x.rawOut))+td(x.brk?hm(x.brk):'')+
+        gray(clock(x.start))+gray(clock(x.end))+gray(worked?hm(x.work):'')+gray(worked?hm(x.early):'')+gray(worked?hm(x.night):'')+gray(x.over?hm(x.over):'')+
+        td(x.other?num(x.other):'')+td('')+td('')+'</tr>';
+    }).join('');
+    var memo=edits().memo;
+    $('paper').innerHTML=
+      '<div class="ptop"><div class="ym"><span>'+y[0]+' 年</span><span>'+(+y[1])+'</span></div><div class="ttl">支払明細</div></div>'+
+      '<table class="info" style="width:644px">'+cols([69,69,92,161,69,184])+'<tr><th>社員ID</th><td></td><th>氏名</th><td>'+esc(person.name)+'</td><th>所属</th><td>ドラム缶　西新井店</td></tr></table>'+
+      '<table class="sum">'+cols([184,184,138,138,184])+
+        sumRow(['総就業時間','早朝割増時間','深夜割増時間','残業割増時間','残業割増時間'],[hm(t.work),hm(t.early),hm(t.night),hm(t.over),''])+
+        sumRow(['基本給','早朝割増','深夜割増','残業割増','消費税'],[num(t.basePay),num(t.earlyPay),num(t.nightPay),num(t.overPay),num(t.tax)])+
+        sumRow(['その他手当','交通費','出勤日数','支払総額','税込支払総額'],[num(t.other),num(t.transport),t.days,num(t.total),num(t.totalWithTax)])+
+      '</table>'+
+      '<table class="days">'+cols([46,46,69,69,69,69,69,46,46,46,46,69,69,69])+
+      '<thead><tr><th rowspan="3">日</th><th rowspan="3">曜日</th><th colspan="2">タイムカード時刻</th><th>休憩</th><th colspan="2">就業時刻</th><th colspan="4">就業時間</th>'+
+        [1,2,3].map(function(n){return '<th rowspan="3">その他<br>手当'+n+'<br>(金額)</th>'}).join('')+'</tr>'+
+      '<tr><th rowspan="2">出社</th><th rowspan="2">退社</th><th rowspan="2">休憩取得<br>時間<br>(H:MM)</th><th rowspan="2">開始時刻</th><th rowspan="2">終了時刻</th><th rowspan="2">基本</th><th>早朝</th><th>深夜</th><th>残業</th></tr>'+
+      '<tr><th>割増</th><th>割増</th><th>割増</th></tr></thead>'+
+      '<tbody>'+body+'</tbody>'+
+      '<tfoot><tr><th colspan="7">合計</th><td>'+hm(t.work)+'</td><td>'+hm(t.early)+'</td><td>'+hm(t.night)+'</td><td>'+hm(t.over)+'</td><td>'+num(t.other)+'</td><td></td><td></td></tr></tfoot></table>'+
+      (t.adjust?'<p class="extra">調整額 '+num(t.adjust)+'(支払総額に含みます)</p>':'')+
+      (memo?'<p class="extra">メモ: '+esc(memo)+'</p>':'')+
+      '<div class="foot">ドラム缶　西新井店<br>〒123-0845 東京都西新井本町５丁目８−１０ 1F</div>';
+    fit();
     $('warn').hidden=!open.length;
     $('warn').textContent='出社か退社がない日があります('+open.join('、')+')。時間に入っていないので、直してください。';
-    var memo=edits().memo; $('memoview').hidden=!memo; $('memoview').textContent=memo?'メモ: '+memo:'';
     $('save').disabled=busy||!dirty();
     $('save').textContent=busy?'保存中…':(dirty()?'直しを保存する':'保存する直しはありません');
   }
@@ -218,7 +247,7 @@ dialog form{display:flex;flex-direction:column;gap:10px}
     $('dlg').showModal();
   }
   function values(){return {i:$('din').value.trim(),o:$('dout').value.trim(),b:$('dbrk').value.trim(),t:$('dother').value.trim(),f:$('doff').checked}}
-  $('days').addEventListener('click',function(ev){var tr=ev.target.closest('tr[data-d]');if(tr&&!busy)openDay(tr.dataset.d)});
+  $('paper').addEventListener('click',function(ev){var tr=ev.target.closest('tr[data-d]');if(tr&&!busy)openDay(tr.dataset.d)});
   $('dcancel').onclick=function(){$('dlg').close()};
   $('dform').addEventListener('submit',function(ev){
     ev.preventDefault();

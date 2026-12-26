@@ -29,4 +29,8 @@ let m = c.month({ dates, days, rate: 1200 }).total;
 eq([m.work, m.night, m.basePay, m.nightPay, m.tax, m.total, m.totalWithTax, m.days], [2430, 2370, 48600, 3950, 4860, 52550, 57410, 10], '消費税は基本給だけ');
 m = c.month({ dates: ['a'], days: { a: d('10:00', '14:00') }, rate: 1200, edits: { rate: 1500, transport: 500, adjust: -100, days: { a: { other: 300 } } } }).total;
 eq([m.rate, m.basePay, m.other, m.total, m.totalWithTax], [1500, 6000, 300, 6700, 7300], '時給・交通費・調整・手当の直し');
+// 祝日(2026年と2027年の一部)
+const hol = ['2026/01/12', '2026/03/20', '2026/05/06', '2026/09/22', '2026/09/23', '2026/10/12', '2027/03/21', '2027/03/22'];
+const work = ['2026/01/05', '2026/05/07', '2026/10/13', '2026/10/19', '2026/12/28', '2027/03/23'];
+eq([hol.map(c.holiday), work.map(c.holiday)], [hol.map(() => true), work.map(() => false)], '祝日');
 console.log(ng ? ng + ' 件失敗' : 'OK ' + n + ' 件');

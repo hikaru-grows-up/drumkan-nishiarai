@@ -64,6 +64,24 @@
     return { rows: rows, total: t };
   }
 
-  var api = { day: day, month: month };
+  // 日本の祝日(明細で赤くする)。dateは 'YYYY/MM/DD'
+  function baseHoliday(y, m, d) {
+    var md = m * 100 + d, w = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+    if ([101, 211, 223, 429, 503, 504, 505, 811, 1103, 1123].indexOf(md) >= 0) return true;
+    if (w === 1 && ((m === 1 || m === 10) && d >= 8 && d <= 14 || (m === 7 || m === 9) && d >= 15 && d <= 21)) return true; // 第2・第3月曜
+    var k = 0.242194 * (y - 1980) - Math.floor((y - 1980) / 4); // 春分・秋分
+    return m === 3 && d === Math.floor(20.8431 + k) || m === 9 && d === Math.floor(23.2488 + k);
+  }
+  function holiday(date) {
+    var p = date.split('/'), t = Date.UTC(+p[0], p[1] - 1, +p[2]);
+    function at(n) { var x = new Date(t + n * 86400000); return baseHoliday(x.getUTCFullYear(), x.getUTCMonth() + 1, x.getUTCDate()); }
+    if (at(0)) return true;
+    if (new Date(t).getUTCDay() === 0) return false;
+    if (at(-1) && at(1)) return true; // 祝日にはさまれた日
+    for (var i = 1; at(-i); i++) if (new Date(t - i * 86400000).getUTCDay() === 0) return true; // 振替休日
+    return false;
+  }
+
+  var api = { day: day, month: month, holiday: holiday };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.PayrollCalc = api;
 })(this);
