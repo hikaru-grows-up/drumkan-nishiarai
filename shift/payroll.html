@@ -117,6 +117,7 @@ dialog form{display:flex;flex-direction:column;gap:10px}
 <script src="auth.js"></script>
 <script src="../payroll.js"></script>
 <script src="../slip.js"></script>
+<script src="pdfsave.js"></script>
 <script>
 (function(){
   var S=Auth.guard('admin'); if(!S)return;
@@ -304,12 +305,11 @@ dialog form{display:flex;flex-direction:column;gap:10px}
     document.body.appendChild(a);a.click();a.remove();
     setTimeout(function(){URL.revokeObjectURL(a.href)},60000);
   }
+  // PDFはドライブに記録として残るので、直しを保存してから作る
   $('pdf').onclick=function(){
+    if(busy||dirty()){alert('先に直しを保存してください');return}
     var m=slip(); if(!m)return;
-    var cv=document.createElement('canvas');SlipFile.draw(cv,m);
-    var b=atob(cv.toDataURL('image/jpeg',.95).split(',')[1]), j=new Uint8Array(b.length);
-    for(var i=0;i<b.length;i++)j[i]=b.charCodeAt(i);
-    download(SlipFile.pdf(j,cv.width,cv.height),'application/pdf','pdf');
+    PdfSave.run(m,'給与明細_'+data.ym.replace('-','')+'_'+person.name,{kind:'payslip',ym:data.ym,staffId:person.id});
   };
   $('xlsx').onclick=function(){
     var m=slip(); if(!m)return;

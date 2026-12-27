@@ -79,23 +79,11 @@ tr.dtl td{background:color-mix(in srgb,var(--navy) 5%,transparent);padding:14px}
 .sp .tag{background:var(--card);border:1px solid var(--line);font-weight:400}
 .chk{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px}
 .chk input{width:22px;height:22px}
-.print-only{display:none}
 .savebar{position:sticky;bottom:0;z-index:3;background:var(--card);border-top:1px solid var(--line);padding:10px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .savebar .btn{flex:1 1 120px;padding:0 8px;white-space:nowrap}
 .savebar #refresh{flex:1 1 190px;font-size:14px}
 .savebar p{flex:1 0 100%;margin:0;min-height:1.4em;font-weight:700}
 @media (max-width:700px){.rules{grid-template-columns:1fr}.panel{grid-template-columns:1fr}}
-@media print{
-  @page{size:A4 landscape;margin:12mm}
-  body{background:#fff;color:#000}
-  .wrap>*:not(.print-only){display:none!important}
-  .print-only{display:block}
-  .print-only{font-family:Arial,"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif}
-  .print-only table{width:100%;border-collapse:collapse;table-layout:fixed}
-  .print-only th,.print-only td{border:1px solid #000;padding:0 2px;height:31px;text-align:center;vertical-align:middle;font-size:12px;font-weight:400;white-space:nowrap;line-height:1.15}
-  .print-only th.nm,.print-only td.nm{width:88px;text-align:right;font-size:14px;padding-right:6px;overflow:hidden}
-  .print-only .sat{color:#0000ff}.print-only .sun{color:#ea4335}
-}
 </style>
 <link rel="stylesheet" href="theme.css">
 </head>
@@ -184,17 +172,18 @@ tr.dtl td{background:color-mix(in srgb,var(--navy) 5%,transparent);padding:14px}
     <p class="hint" id="pdf-name"></p>
     <div class="hint">
       <ul>
-        <li>今は、ブラウザの印刷画面から「PDFに保存」を選びます。</li>
-        <li>のちに、ボタンを押すとGoogleドライブの決まったフォルダへ、決まった名前で自動保存されます(ファイル名と保存先は選べません)。</li>
+        <li>PDFは端末にダウンロードされ、Googleドライブの「シフト」フォルダにも自動で保存されます。</li>
+        <li>同じ期間をもう一度作ると上書きします(前の版はドライブに残ります)。</li>
       </ul></div>
   </section>
 
-  <div class="print-only" id="print"></div>
 </main>
 
 <script src="config.js"></script>
 <script src="auth.js"></script>
 <script src="shiftdata.js"></script>
+<script src="../slip.js"></script>
+<script src="pdfsave.js"></script>
 <script>
 (function(){
   var S=Auth.guard('admin'); if(!S)return;
@@ -383,25 +372,19 @@ showErr('');persist();render();return}
   $('sp-add').onclick=function(){var ds=$('sp-date').value,v=D.parseTime($('sp-time').value);if(!ds||v==null){showErr('日付と閉店時刻(例 27)を入れてください。');return}showErr('');rules.special[ds]=v;D.saveRules(rules);saveRulesRemote();$('sp-date').value='';$('sp-time').value='';renderRules();render()};
   $('sp-list').addEventListener('click',function(e){var b=e.target.closest('button[data-a="sp-del"]');if(!b)return;delete rules.special[b.dataset.k];D.saveRules(rules);saveRulesRemote();renderRules();render()});
 
-  // PDF: シフトの印刷用表を作り、ファイル名(タイトル)を決めて印刷画面を開く
+  // PDF: シフトの表を作ってダウンロードし、ドライブにも保存する(記録なので、保存済みの内容だけ)
   $('pdf').onclick=function(){
-    var ym=$('ym').value,half=$('half').value,pr=D.period(ym,half),name=D.pdfName(ym,half);
-    var mo=(+ym.slice(5,7)), days=[]; for(var d=pr.from;d<=pr.to;d++)days.push(d);
+    if(!loaded||saving||dirty){alert('先に「保存する」を押してください');return}
+    var ym=$('ym').value,half=$('half').value,pr=D.period(ym,half);
+    var days=[]; for(var d=pr.from;d<=pr.to;d++)days.push(d);
     // 行 = この期間にシフトが入っている人だけ(名簿順)、列 = 日付
     var ids=entriesAll(days), rows=everyone.filter(function(u){return ids.indexOf(u.id)>=0});
     ids.forEach(function(id){if(!rows.some(function(u){return u.id===id}))rows.push({id:id,name:nm(id)})});
-    var cls=function(d){var w=D.wd(ym,d);return w==='日'?' class="sun"':(w==='土'?' class="sat"':'')};
-    var h='<table><thead><tr><th class="nm" style="font-size:14px">'+mo+'月</th>'+days.map(function(d){return '<th'+cls(d)+'>'+d+'日</th>'}).join('')+'</tr>'
-      +'<tr><th class="nm" style="font-size:14px">'+(half==='1'?'前半':'後半')+'</th>'+days.map(function(d){return '<th'+cls(d)+'>'+D.wd(ym,d)+'</th>'}).join('')+'</tr></thead><tbody>';
-    rows.forEach(function(u){
-      h+='<tr><td class="nm">'+esc(u.name)+'</td>'+days.map(function(d){
-        var mine=entries(d).filter(function(x){return x.id===u.id}).sort(function(a,b){return a.s-b.s});
-        return '<td>'+mine.map(function(x){return D.fmtRangeShort(x.s,x.e)}).join('<br>')+'</td>'}).join('')+'</tr>';
-    });
-    $('print').innerHTML=h+'</tbody></table>';
-    var old=document.title; document.title=name; // 印刷画面の「保存名」の初期値になる
-    window.print();
-    setTimeout(function(){document.title=old},500);
+    var m=SlipFile.shiftModel({month:+ym.slice(5,7),half:half,
+      days:days.map(function(d){return {d:d,w:D.wd(ym,d)}}),
+      rows:rows.map(function(u){return {name:u.name,cells:days.map(function(d){
+        return entries(d).filter(function(x){return x.id===u.id}).sort(function(a,b){return a.s-b.s}).map(function(x){return D.fmtRangeShort(x.s,x.e)})})}})});
+    PdfSave.run(m,D.pdfName(ym,half),{kind:'shift',ym:ym,half:half});
   };
   reload(function(){renderRules();render()});
 })();

@@ -93,14 +93,37 @@
   /* ===== PDF: 画像にして A4 1枚いっぱいに置く ===== */
   var A4 = { w: 595.28, h: 841.89, margin: 20 }, DPI = 220;
 
-  // 横はA4の幅いっぱい。縦は行の高さを伸び縮みさせて合わせる(文字はゆがめない)
+  // シフト表(A4横)。o: {month, half:'1'|'2', days:[{d, w:'月'}], rows:[{name, cells:[['18-22'], []]}]}
+  function shiftModel(o) {
+    var W = 1032, NM = 88, cw = (W - NM) / o.days.length, rows = [];
+    function row(h, first, values, colored) {
+      var cells = [{ x0: 0, x1: NM, rs: 1, v: first, kind: 's', size: 14, align: 'center', border: true }];
+      values.forEach(function (v, i) {
+        var w = colored && o.days[i].w;
+        cells.push({ x0: NM + cw * i, x1: NM + cw * (i + 1), rs: 1, v: v, kind: 's', size: 12, align: 'center', border: true,
+          color: w === '日' ? '#ea4335' : (w === '土' ? '#0000ff' : '#000000') });
+      });
+      rows.push({ h: h, cells: cells });
+    }
+    row(31, o.month + '月', o.days.map(function (x) { return x.d + '日'; }), true);
+    row(31, o.half === '1' ? '前半' : '後半', o.days.map(function (x) { return x.w; }), true);
+    o.rows.forEach(function (r) {
+      var lines = Math.max.apply(null, [1].concat(r.cells.map(function (c) { return c.length; })));
+      row(Math.max(31, lines * 15 + 2), r.name, r.cells.map(function (c) { return c.join('\n'); }));
+    });
+    return { width: W, rows: rows, landscape: true };
+  }
+  function page(m) { return m && m.landscape ? { w: A4.h, h: A4.w, margin: 34 } : A4; }
+
+  // 横はA4の幅いっぱい。縦は行の高さを伸び縮みさせて合わせる(文字はゆがめない)。横向きは縦に伸ばさない
   function draw(canvas, m) {
-    var px = DPI / 72, cw = Math.round(A4.w * px), ch = Math.round(A4.h * px), mg = A4.margin * px;
+    var P = page(m), px = DPI / 72, cw = Math.round(P.w * px), ch = Math.round(P.h * px), mg = P.margin * px;
     canvas.width = cw; canvas.height = ch;
     var g = canvas.getContext('2d');
     g.fillStyle = '#fff'; g.fillRect(0, 0, cw, ch);
     var total = 0; m.rows.forEach(function (r) { total += r.h; });
     var sx = (cw - mg * 2) / m.width, sy = (ch - mg * 2) / total;
+    if (m.landscape) sy = Math.min(sx, sy);
     var ts = Math.min(sx, sy); // 文字の倍率
     var tops = [mg]; m.rows.forEach(function (r) { tops.push(tops[tops.length - 1] + r.h * sy); });
     m.rows.forEach(function (r, i) {
@@ -128,12 +151,12 @@
     return out;
   }
   // JPEG 1枚を A4 全面に置いた PDF
-  function pdf(jpeg, iw, ih) {
-    var draw = 'q ' + A4.w + ' 0 0 ' + A4.h + ' 0 0 cm /Im Do Q';
+  function pdf(jpeg, iw, ih, m) {
+    var P = page(m), draw = 'q ' + P.w + ' 0 0 ' + P.h + ' 0 0 cm /Im Do Q';
     var objs = [
       [ascii('<< /Type /Catalog /Pages 2 0 R >>')],
       [ascii('<< /Type /Pages /Kids [3 0 R] /Count 1 >>')],
-      [ascii('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + A4.w + ' ' + A4.h + '] /Resources << /XObject << /Im 4 0 R >> >> /Contents 5 0 R >>')],
+      [ascii('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + P.w + ' ' + P.h + '] /Resources << /XObject << /Im 4 0 R >> >> /Contents 5 0 R >>')],
       [ascii('<< /Type /XObject /Subtype /Image /Width ' + iw + ' /Height ' + ih + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpeg.length + ' >>\nstream\n'), jpeg, ascii('\nendstream')],
       [ascii('<< /Length ' + draw.length + ' >>\nstream\n' + draw + '\nendstream')]
     ];
@@ -233,6 +256,6 @@
     ]);
   }
 
-  var api = { model: model, draw: draw, pdf: pdf, xlsx: xlsx, text: text };
+  var api = { model: model, shiftModel: shiftModel, draw: draw, pdf: pdf, xlsx: xlsx, text: text };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SlipFile = api;
 })(this);

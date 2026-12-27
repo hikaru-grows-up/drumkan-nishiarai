@@ -189,7 +189,7 @@
   // PDFのファイル名はシステムが決める(オーナーが自由に付けない)
   // これまでのシフト表のファイル名に合わせる(例: 202612前半シフト表)
   function pdfName(ym, half) {
-    return ym.slice(0, 4) + ym.slice(5, 7) + (half === '1' ? '前半' : '後半') + 'シフト表';
+    return 'シフト_' + ym.slice(0, 4) + ym.slice(5, 7) + '_' + (half === '1' ? '前半' : '後半');
   }
 
   var api = { ids: ids, importPeriod: importPeriod, exportPeriod: exportPeriod, clearLocal: clearLocal, PRESETS: PRESETS, DEFAULT_RULES: DEFAULT_RULES, pad: pad, fmt: fmt, fmtRange: fmtRange, fmtShort: fmtShort, fmtRangeShort: fmtRangeShort, parseTime: parseTime,
