@@ -1,5 +1,7 @@
 /* ログイン処理。確認・ロック・トークン発行はすべてGAS側(gas/Code.gs)で行う。
- * ここでは、入力をGASへ送り、返ってきたトークンをこのタブ(sessionStorage)に預かるだけ。
+ * ここでは、入力をGASへ送り、返ってきたトークンを預かるだけ。
+ * 預け先は、管理者とスタッフはこのタブ(sessionStorage)、店舗タブレットは端末(localStorage)。
+ * タブレットはアプリを閉じてもログインしたままで、使っているあいだは期限が延びる。
  *
  * 【暫定】シフトの提出データはまだブラウザ内のダミー保存。そのため session.id は
  * 旧画面と同じ番号('S002' → '2')にしてある。シフトをGAS側に移すときに外す。 */
@@ -113,13 +115,21 @@
     // 管理者かどうかは、GAS側の名簿の「権限」で決まる(ここでは受け取るだけ)
     var s = { id: ids.fromGas(d.id), gasId: d.id, name: d.name,
       role: d.role === 'admin' ? 'admin' : (d.role === 'tablet' ? 'tablet' : 'user'), exp: d.exp, token: d.token };
-    sessionStorage.setItem(SKEY, JSON.stringify(s));
+    drop(); // 前の人の分を残さない
+    keep(s);
     return { ok: true, session: s };
   }
+  function keep(s) { (s.role === 'tablet' ? localStorage : sessionStorage).setItem(SKEY, JSON.stringify(s)); }
+  function drop() { sessionStorage.removeItem(SKEY); localStorage.removeItem(SKEY); }
+  function read(store) {
+    var s; try { s = JSON.parse(store.getItem(SKEY)); } catch (e) {}
+    if (s && s.exp >= Date.now()) return s;
+    store.removeItem(SKEY); return null;
+  }
   function session() {
-    var s; try { s = JSON.parse(sessionStorage.getItem(SKEY)); } catch (e) {}
-    if (!s || s.exp < Date.now()) { sessionStorage.removeItem(SKEY); return null; }
-    return s;
+    var s = read(sessionStorage); if (s) return s;
+    s = read(localStorage); // 端末に残すのはタブレットだけ
+    return s && s.role === 'tablet' ? s : null;
   }
   // 画面側のID('2')と名簿のID('S002')の変換(暫定)
   var ids = {
@@ -127,11 +137,22 @@
     fromGas: function (x) { return String(parseInt(String(x).replace(/\D/g, ''), 10)); }
   };
   // 作業用コピー(ShiftData)は、ログアウトで消す。共用の端末にスタッフの希望を残さない。
-  function logout() { sessionStorage.removeItem(SKEY); cacheClear(); if (root.ShiftData && root.ShiftData.clearLocal) root.ShiftData.clearLocal(); }
+  function logout() { drop(); cacheClear(); if (root.ShiftData && root.ShiftData.clearLocal) root.ShiftData.clearLocal(); }
   // サーバーの返事が「ログインが切れた/権限がない」なら、ログイン画面に戻す。戻したら true。
   function expired(r) {
     if (r && !r.ok && (r.error === 'unauthorized')) { logout(); location.replace(URLS.login); return true; }
     return false;
+  }
+  var RENEW_MS = 12 * 3600 * 1000;
+  // サーバーにログインの確認をする。新しいトークンが返ったら(タブレットだけ)差し替える。
+  function check(s) {
+    call('auth.me', {}, s.token).then(function (r) {
+      if (!r.ok) { if (r.error === 'unauthorized' || r.error === 'forbidden') { logout(); location.replace(URLS.login); } return; }
+      var now = session(); // 返事を待つ間にログアウト・入れ替えがあったら何もしない
+      if (r.data && r.data.token && s.role === 'tablet' && now && now.gasId === s.gasId) {
+        s.token = r.data.token; s.exp = r.data.exp; keep(s); // 画面が持っている s もそのまま新しくなる
+      }
+    });
   }
   // 画面の入口で呼ぶ。条件を満たさなければログインへ戻す。
   // 見た目の判定だけでなく、サーバー(auth.me)にも確認し、無効にされた人はその場で戻す。
@@ -144,9 +165,9 @@
     if (role === 'tablet' && s.role === 'user') { location.replace(home(s.role)); return null; }
     // シフト提出は店舗タブレットでは使えない
     if (role === 'user' && s.role === 'tablet') { location.replace(home(s.role)); return null; }
-    call('auth.me', {}, s.token).then(function (r) {
-      if (!r.ok && (r.error === 'unauthorized' || r.error === 'forbidden')) { logout(); location.replace(URLS.login); }
-    });
+    check(s);
+    // タブレットは画面を開いたままにするので、ときどき確認して期限を延ばす
+    if (s.role === 'tablet') setInterval(function () { check(s); }, RENEW_MS);
     return s;
   }
   // サーバーから受け取ったスタッフ一覧(名簿)と昼の自動補充の設定を、画面の形に直して入れる。
