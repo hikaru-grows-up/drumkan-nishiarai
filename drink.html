@@ -31,6 +31,8 @@ label.f[hidden]{display:none}
 .in,.sel{min-height:48px;border:2px solid var(--line);border-radius:12px;background:var(--card);padding:0 12px;font-size:17px;font-weight:700;width:100%}
 .in:focus,.sel:focus{border-color:var(--navy)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+/* 携帯の幅では、営業日と担当の欄を縦に並べる(iPhoneの日付欄が隣に重なるため) */
+@media(max-width:520px){.two.top{grid-template-columns:1fr}}
 .row{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .row:first-of-type{border-top:0}
 .row .nm{font-weight:700;font-size:17px}
@@ -78,7 +80,7 @@ label.f[hidden]{display:none}
   </header>
 
   <section class="card" aria-label="基本情報">
-    <div class="two">
+    <div class="two top">
       <label class="f">営業日<input class="in" type="date" id="date"></label>
       <label class="f">集計担当(必須)<select class="sel" id="tantou" required></select></label>
     </div>
