@@ -11,14 +11,26 @@
 table.t{width:100%;border-collapse:collapse;min-width:620px;font-variant-numeric:tabular-nums}
 table.t th,table.t td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;white-space:nowrap}
 table.t th{font-size:13px;color:var(--muted)}
-table.t td.r,table.t th.r{text-align:right}
 tr.off td{color:var(--muted);text-decoration:line-through}
-tr.off td.act{text-decoration:none}
 .tag{display:inline-block;border-radius:999px;padding:1px 8px;font-size:12px;font-weight:700;background:var(--warn-soft);color:var(--warn)}
 .tag.ok{background:var(--acc-soft);color:var(--acc)}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.linkbtn{border:0;background:none;color:var(--navy);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:6px 4px;min-height:36px}
-.linkbtn.dng{color:var(--danger)}
+@media(max-width:520px){.row2{grid-template-columns:1fr}}
+.item{display:flex;align-items:center;gap:10px;justify-content:space-between;border-bottom:1px solid var(--line);padding:10px 0;font-variant-numeric:tabular-nums}
+.item .day{display:inline-block;margin-right:8px;font-weight:700}
+.item .times{display:block;font-size:18px}
+.item small{color:var(--muted)}
+.item .btn{flex:none;font-size:15px;padding-left:14px;padding-right:14px}
+.miss{color:var(--danger);font-weight:700}
+.editor{border:3px solid var(--coral,#ff7f50);border-radius:14px;padding:14px;margin:10px 0;background:var(--card)}
+.editor h3{margin:0 0 8px;font-size:18px}
+.editor .btn.sm+.btn,#ed-save{margin-top:6px}
+.punch{display:grid;grid-template-columns:7.5em 1fr auto;gap:8px;align-items:center;margin-bottom:8px}
+.punch .in,.punch .sel{margin:0;width:100%;min-width:0}
+.punch.del .in,.punch.del .sel{opacity:.4;text-decoration:line-through}
+.punch.blank .in{border-color:var(--danger);border-width:2px}
+.punch .next{grid-column:2;font-size:12px;color:var(--muted);margin-top:-4px}
+details summary{cursor:pointer;font-weight:900;min-height:36px;display:flex;align-items:center}
 </style>
 <link rel="stylesheet" href="theme.css">
 </head>
@@ -37,32 +49,11 @@ tr.off td.act{text-decoration:none}
     <label class="f">スタッフ<select class="sel" id="staff"><option value="">全員</option></select></label>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn pri" id="show" type="button">表示する</button>
-      <button class="btn" id="addbtn" type="button">押し忘れを追加する</button>
+      <button class="btn" id="addbtn" type="button">記録がない日を追加する</button>
     </div>
     <div class="msg err" id="err" role="alert" hidden></div>
     <p class="hint" id="loading" aria-live="polite"></p>
-  </section>
-
-  <section class="card" id="editor" hidden aria-labelledby="ed-title">
-    <h2 id="ed-title">打刻の修正</h2>
-    <p class="hint" id="ed-info"></p>
-    <div class="row2">
-      <label class="f" id="ed-staff-wrap">スタッフ<select class="sel" id="ed-staff"></select></label>
-      <label class="f">種別<select class="sel" id="ed-type"><option value="in">出勤</option><option value="out">退勤</option><option value="bs">休憩入</option><option value="be">休憩終</option></select></label>
-    </div>
-    <label class="f">日時<input class="in" type="datetime-local" id="ed-at"></label>
-    <label class="f">理由(必須・100字まで)<input class="in" id="ed-reason" maxlength="100" placeholder="例: 退勤の押し忘れ"></label>
-    <div class="msg err" id="ed-err" role="alert" hidden></div>
-    <div class="msg warn" id="ed-warn" role="status" hidden></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="btn pri" id="ed-save" type="button">保存する</button>
-      <button class="btn" id="ed-cancel" type="button">やめる</button>
-    </div>
-    <div class="hint">
-      <ul>
-        <li>元の記録は消えず、「取消」として履歴に残ります。</li>
-        <li>誰がいつ直したかも、記録されます。</li>
-      </ul></div>
+    <div id="add-slot"></div>
   </section>
 
   <section class="card" id="warns" hidden>
@@ -71,15 +62,39 @@ tr.off td.act{text-decoration:none}
   </section>
 
   <section class="card">
-    <h2>勤務の一覧(出勤〜退勤)</h2>
-    <div class="scroll"><table class="t" id="shifts"></table></div>
+    <h2>勤務の一覧(新しい順)</h2>
+    <div id="days"></div>
   </section>
 
   <section class="card">
-    <h2>打刻の記録(修正の履歴を含む)</h2>
-    <div class="scroll"><table class="t" id="recs"></table></div>
+    <details>
+      <summary>打刻の記録(修正の履歴)を見る</summary>
+      <div class="scroll"><table class="t" id="recs"></table></div>
+    </details>
   </section>
 </main>
+
+<div class="editor" id="editor" hidden>
+  <h3 id="ed-title"></h3>
+  <div class="row2" id="ed-new">
+    <label class="f">スタッフ<select class="sel" id="ed-staff"></select></label>
+    <label class="f">営業日<input class="in" type="date" id="ed-day"></label>
+  </div>
+  <div id="ed-rows"></div>
+  <p><button class="btn sm" id="ed-more" type="button">+ 打刻を足す(休憩など)</button></p>
+  <label class="f">理由<select class="sel" id="ed-reason"><option value="">選んでください</option><option>押し忘れ</option><option>時刻の間違い</option><option value="other">その他</option></select></label>
+  <label class="f" id="ed-other-wrap" hidden>理由(100字まで)<input class="in" id="ed-other" maxlength="100"></label>
+  <div class="msg err" id="ed-err" role="alert" hidden></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn pri" id="ed-save" type="button">保存する</button>
+    <button class="btn" id="ed-cancel" type="button">やめる</button>
+  </div>
+  <div class="hint">
+    <ul>
+      <li>朝6時より前の時刻は、翌日の時刻として保存します。</li>
+      <li>直した前の記録は消えず、「取消」として履歴に残ります。</li>
+    </ul></div>
+</div>
 
 <script src="config.js"></script>
 <script src="auth.js"></script>
@@ -87,92 +102,198 @@ tr.off td.act{text-decoration:none}
 (function(){
   var S=Auth.guard('admin'); if(!S)return;
   var $=function(i){return document.getElementById(i)};
-  var TL={in:'出勤',out:'退勤',bs:'休憩入',be:'休憩終'}, mode=null, target=null, people=[];
+  var TL={in:'出勤',out:'退勤',bs:'休憩入',be:'休憩終'}, people=[], groups={}, data=null, cur=null;
   function pad(n){return n<10?'0'+n:''+n}
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
   function dstr(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
-  function hm(ts){var d=new Date(ts+9*3600000);return pad(d.getUTCHours())+':'+pad(d.getUTCMinutes())}
-  function hmm(min){return min==null?'':Math.floor(min/60)+':'+pad(min%60)}
-  function local(at){return at.slice(0,10).replace(/\//g,'-')+'T'+at.slice(11,16)} // 2026/12/19 18:00:00 → 2026-12-19T18:00
+  function hmm(min){return Math.floor(min/60)+':'+pad(min%60)}
+  function dayLabel(bday){var d=new Date(+bday.slice(0,4),+bday.slice(5,7)-1,+bday.slice(8,10));return (d.getMonth()+1)+'/'+d.getDate()+'('+'日月火水木金土'.charAt(d.getDay())+')'}
+  function nextDay(day){var d=new Date(Date.UTC(+day.slice(0,4),+day.slice(5,7)-1,+day.slice(8,10)+1));return d.getUTCFullYear()+'-'+pad(d.getUTCMonth()+1)+'-'+pad(d.getUTCDate())}
   $('who').textContent=S.name+'(管理者)';
   $('logout').onclick=function(){Auth.logout();location.href=Auth.urls.login};
 
   var biz=new Date(Date.now()-6*3600000), start=new Date(biz.getTime()-13*86400000);
   $('from').value=dstr(start);$('to').value=dstr(biz);
+  var today=dstr(biz).replace(/-/g,'/');
 
   function showErr(id,m){$(id).textContent=m;$(id).hidden=!m}
   function load(){
     showErr('err','');$('loading').textContent='読み込み中…';
     return Auth.call('attendance.list',{from:$('from').value,to:$('to').value,staffId:$('staff').value},S.token).then(function(r){
       $('loading').textContent='';
-      if(!r.ok){if(!Auth.expired(r))showErr('err',r.message||'読み込めませんでした');return}
-      render(r.data);
+      if(!r.ok){if(!Auth.expired(r))showErr('err',r.message||'読み込めませんでした');return false}
+      render(r.data);return true;
     });
+  }
+
+  // 1人の1営業日の打刻を、順に見て「出勤〜退勤」の組と、足りないところを調べる
+  function analyze(g){
+    var pairs=[],issues=[],open=null,brk=false;
+    g.recs.forEach(function(r){
+      var t=r.at.slice(11,16);
+      if(r.t==='in'){ if(open){pairs.push(open);issues.push({k:'out',m:'退勤がありません'})} open={i:t};brk=false }
+      else if(r.t==='out'){ if(open){open.o=t;pairs.push(open);open=null} else {pairs.push({o:t});issues.push({k:'in',m:'出勤がありません'})} if(brk){issues.push({k:'be',m:'休憩終がありません'});brk=false} }
+      else if(r.t==='bs'){ if(brk)issues.push({k:'be',m:'休憩終がありません'}); brk=true }
+      else { if(!brk)issues.push({k:'bs',m:'休憩入がありません'}); brk=false }
+    });
+    g.working=false;
+    if(open){pairs.push(open); if(g.bday===today)g.working=true; else issues.push({k:'out',m:'退勤がありません'})}
+    g.pairs=pairs;g.issues=issues;
   }
   function render(d){
-    var w=d.warnings||[];
-    $('warns').hidden=!w.length;
-    $('warn-list').innerHTML=w.map(function(x){return '<div class="msg warn" style="margin-bottom:6px">'+esc(x.name)+': '+esc(x.msg)+'</div>'}).join('');
-    $('shifts').innerHTML='<thead><tr><th>営業日</th><th>名前</th><th>出勤</th><th>退勤</th><th class="r">休憩(分)</th><th class="r">実働</th></tr></thead><tbody>'+
-      (d.shifts.length?d.shifts.map(function(s){
-        return '<tr><td>'+esc(s.bday)+'</td><td>'+esc(s.name)+'</td><td>'+hm(s.inTs)+'</td><td>'+(s.open?'<span class="tag">未退勤</span>':hm(s.outTs))+'</td><td class="r">'+s.breakMin+'</td><td class="r">'+(s.open?'':hmm(s.workedMin))+'</td></tr>'}).join('')
-        :'<tr><td colspan="6" class="hint">この期間の勤務はありません</td></tr>')+'</tbody>';
-    $('recs').innerHTML='<thead><tr><th>日時</th><th>名前</th><th>種別</th><th>状態</th><th>メモ</th><th></th></tr></thead><tbody>'+
+    closeEditor(); data=d; groups={};
+    var list=[];
+    d.records.forEach(function(r){
+      if(!r.valid)return;
+      var k=r.sid+'|'+r.bday;
+      if(!groups[k]){groups[k]={key:k,sid:r.sid,name:r.name,bday:r.bday,recs:[],brk:0,worked:0};list.push(groups[k])}
+      groups[k].recs.push(r);
+    });
+    d.shifts.forEach(function(s){var g=groups[s.sid+'|'+s.bday];if(g){g.brk+=s.breakMin;g.worked+=s.workedMin||0}});
+    list.forEach(analyze);
+    list.sort(function(a,b){return a.bday<b.bday?1:a.bday>b.bday?-1:a.recs[0].ts-b.recs[0].ts});
+
+    var w='';
+    list.forEach(function(g){
+      if(!g.issues.length)return;
+      var f=g.issues[0];
+      w+='<div class="item"><span><span class="day">'+dayLabel(g.bday)+'</span>'+esc(g.name)+'<br><span class="miss">'+g.issues.map(function(x){return x.m}).join('・')+'</span></span>'+
+        '<button class="btn pri" type="button" data-k="'+esc(g.key)+'">'+TL[f.k]+'を入れる</button></div>';
+    });
+    $('warn-list').innerHTML=w; $('warns').hidden=!w;
+
+    function t(x){return x||'<span class="miss">なし</span>'}
+    $('days').innerHTML=list.length?list.map(function(g){
+      var times=g.pairs.map(function(p,i){return t(p.i)+' 〜 '+(p.o?p.o:(g.working&&i===g.pairs.length-1?'<span class="tag">勤務中</span>':t()))}).join(' / ');
+      var sub=(g.worked?'実働 '+hmm(g.worked):'')+(g.brk?'(休憩 '+g.brk+'分)':'');
+      return '<div class="item"><span><span class="day">'+dayLabel(g.bday)+'</span>'+esc(g.name)+'<span class="times">'+times+'</span><small>'+sub+'</small></span>'+
+        '<button class="btn" type="button" data-k="'+esc(g.key)+'">直す</button></div>';
+    }).join(''):'<p class="hint">この期間の勤務はありません</p>';
+
+    $('recs').innerHTML='<thead><tr><th>日時</th><th>名前</th><th>種別</th><th>状態</th><th>メモ</th></tr></thead><tbody>'+
       (d.records.length?d.records.map(function(r){
-        var act=r.valid?'<button class="linkbtn" data-a="edit" data-rid="'+esc(r.rid)+'">直す</button><button class="linkbtn dng" data-a="cancel" data-rid="'+esc(r.rid)+'">取消</button>':'';
-        return '<tr class="'+(r.valid?'':'off')+'"><td>'+esc(r.at.slice(5,16))+'</td><td>'+esc(r.name)+'</td><td>'+TL[r.t]+'</td><td>'+(r.valid?'<span class="tag ok">有効</span>':'<span class="tag">取消</span>')+'</td><td>'+esc(r.memo)+(r.prev?' <small>(元: '+esc(r.prev)+')</small>':'')+'</td><td class="act">'+act+'</td></tr>'}).join('')
-        :'<tr><td colspan="6" class="hint">この期間の記録はありません</td></tr>')+'</tbody>';
-    window._recs=d.records;
+        return '<tr class="'+(r.valid?'':'off')+'"><td>'+esc(r.at.slice(5,16))+'</td><td>'+esc(r.name)+'</td><td>'+TL[r.t]+'</td><td>'+(r.valid?'<span class="tag ok">有効</span>':'<span class="tag">取消</span>')+'</td><td>'+esc(r.memo)+(r.prev?' <small>(元: '+esc(r.prev)+')</small>':'')+'</td></tr>'}).join('')
+        :'<tr><td colspan="5" class="hint">この期間の記録はありません</td></tr>')+'</tbody>';
   }
-  function openEditor(m,rec){
-    mode=m;target=rec||null;showErr('ed-err','');$('ed-warn').hidden=true;$('ed-reason').value='';
-    $('editor').hidden=false;
-    $('ed-title').textContent=m==='add'?'押し忘れの追加':'打刻の修正';
-    $('ed-staff-wrap').style.display=m==='add'?'':'none';
-    if(m==='add'){
-      $('ed-info').textContent='押し忘れた打刻を、あとから足します。';
-      $('ed-staff').value=$('staff').value||''; $('ed-type').value='out';
-      var n=new Date(Date.now()+9*3600000); $('ed-at').value=n.getUTCFullYear()+'-'+pad(n.getUTCMonth()+1)+'-'+pad(n.getUTCDate())+'T'+pad(n.getUTCHours())+':'+pad(n.getUTCMinutes());
-    }else{
-      $('ed-info').textContent=rec.name+' さんの「'+TL[rec.t]+'」を直します(元の日時: '+rec.at.slice(0,16)+')。';
-      $('ed-type').value=rec.t;$('ed-at').value=local(rec.at);
-    }
-    $('editor').scrollIntoView({behavior:'smooth',block:'start'});
+
+  /* ===== 直す画面(その人の、その日の分をまとめて直す) ===== */
+  function addRow(type,rec){
+    var row=document.createElement('div'), v=rec?rec.at.slice(11,16):'';
+    row.className='punch'+(rec?'':' blank');
+    row.innerHTML='<select class="sel" aria-label="種別">'+Object.keys(TL).map(function(k){return '<option value="'+k+'"'+(k===type?' selected':'')+'>'+TL[k]+'</option>'}).join('')+'</select>'+
+      '<input class="in" type="time" aria-label="時刻" value="'+v+'"><button class="btn sm" type="button">消す</button><span class="next"></span>';
+    row.rec=rec||null;
+    var inp=row.querySelector('input');
+    inp.oninput=function(){row.classList.toggle('blank',!inp.value&&!rec);preset();marks()};
+    row.querySelector('select').onchange=function(){preset();marks()};
+    row.querySelector('button').onclick=function(){
+      if(!rec){row.remove()}else{var del=row.classList.toggle('del');this.textContent=del?'戻す':'消す'}
+      preset();marks();
+    };
+    $('ed-rows').appendChild(row);
+    return row;
   }
-  function save(){
-    var reason=$('ed-reason').value.trim();
-    if(!reason){showErr('ed-err','理由を入れてください');return}
-    var at=$('ed-at').value; if(!at){showErr('ed-err','日時を入れてください');return}
-    var d={action:mode,at:at.replace('T',' '),type:$('ed-type').value,reason:reason};
-    if(mode==='add'){d.staffId=$('ed-staff').value;if(!d.staffId){showErr('ed-err','スタッフを選んでください');return}}
-    else d.rid=target.rid;
-    $('ed-save').disabled=true;showErr('ed-err','');
-    Auth.call('attendance.fix',d,S.token).then(function(r){
-      $('ed-save').disabled=false;
-      if(!r.ok){if(!Auth.expired(r))showErr('ed-err',r.message||'保存できませんでした');return}
-      var w=r.data.warnings||[];
-      $('editor').hidden=true;
-      return load().then(function(){if(w.length)alert('保存しました。ただし、次の点を確認してください。\n\n'+w.join('\n'))});
+  function rows(){return [].slice.call($('ed-rows').children)}
+  function fillRows(g){
+    $('ed-rows').innerHTML='';
+    if(!g){addRow('in');addRow('out');return}
+    var open=false,brk=false;
+    g.recs.forEach(function(r){ // 足りないところには、時刻が空の行を入れる
+      if(r.t==='in'){if(open)addRow('out');open=true}
+      else if(r.t==='out'){if(!open)addRow('in');if(brk){addRow('be');brk=false}open=false}
+      else if(r.t==='bs')brk=true;
+      else {if(!brk)addRow('bs');brk=false}
+      addRow(r.t,r);
+    });
+    if(open)addRow('out');
+  }
+  function baseDay(){return cur.g?cur.g.bday.replace(/\//g,'-'):$('ed-day').value}
+  // 時刻だけから日時を決める。朝6時より前と、その日の最初の出勤より前の退勤・休憩は、翌日
+  function atOf(type,time){
+    var day=baseDay(); if(!day)return '';
+    var first='';
+    rows().forEach(function(x){var v=x.querySelector('input').value;if(!first&&!x.classList.contains('del')&&x.querySelector('select').value==='in'&&v>='06:00')first=v});
+    var next=time<'06:00'||(type!=='in'&&first&&time<first);
+    return (next?nextDay(day):day)+' '+time;
+  }
+  function changes(){
+    var out=[];
+    rows().forEach(function(x){
+      var type=x.querySelector('select').value, time=x.querySelector('input').value, r=x.rec;
+      if(x.classList.contains('del')){out.push({action:'cancel',rid:r.rid});return}
+      if(!time){if(r)out.push({bad:'時刻が空の行があります。消すときは「消す」を押してください'});return}
+      if(r&&type===r.t&&time===r.at.slice(11,16))return;
+      var at=atOf(type,time);
+      out.push(r?{action:'edit',rid:r.rid,type:type,at:at}:{action:'add',type:type,at:at});
+    });
+    return out;
+  }
+  function marks(){
+    rows().forEach(function(x){
+      var time=x.querySelector('input').value, type=x.querySelector('select').value, at=time&&baseDay()?atOf(type,time):'';
+      x.querySelector('.next').textContent=at&&at.slice(0,10)!==baseDay()?'翌日の'+time:'';
     });
   }
-  function find(rid){var l=window._recs||[];for(var i=0;i<l.length;i++)if(l[i].rid===rid)return l[i]}
-  document.addEventListener('click',function(e){
-    var b=e.target.closest('button[data-a]');if(!b)return;
-    var rec=find(b.dataset.rid);if(!rec)return;
-    if(b.dataset.a==='edit')openEditor('edit',rec);
-    if(b.dataset.a==='cancel'){
-      var reason=prompt(rec.name+' さんの「'+TL[rec.t]+' '+rec.at.slice(5,16)+'」を取り消します。理由を入れてください:');
-      if(reason==null)return; reason=reason.trim(); if(!reason){alert('理由が必要です');return}
-      Auth.call('attendance.fix',{action:'cancel',rid:rec.rid,reason:reason},S.token).then(function(r){
-        if(!r.ok){if(!Auth.expired(r))showErr('err',r.message||'取り消せませんでした');return}
-        load();
+  function preset(){ // 理由が未選択なら、直し方に合わせて選んでおく
+    if(cur.touched)return;
+    var c=changes(), v='';
+    if(c.length)v=c.every(function(x){return x.action==='add'})?'押し忘れ':'時刻の間違い';
+    $('ed-reason').value=v;$('ed-other-wrap').hidden=true;
+  }
+  function openEditor(g,after){
+    cur={g:g||null,touched:false};
+    $('ed-title').textContent=g?dayLabel(g.bday)+' '+g.name:'記録がない日の追加';
+    $('ed-new').hidden=!!g;
+    if(!g){$('ed-staff').value=$('staff').value||'';$('ed-day').value=''}
+    $('ed-reason').value='';$('ed-other').value='';$('ed-other-wrap').hidden=true;showErr('ed-err','');
+    fillRows(g);marks();
+    after.parentNode.insertBefore($('editor'),after.nextSibling);
+    $('editor').hidden=false;
+    $('editor').scrollIntoView({behavior:'smooth',block:'nearest'});
+  }
+  function closeEditor(){$('editor').hidden=true;document.body.appendChild($('editor'));cur=null}
+  function pickNew(){ // 記録がある人・日を選んだら、その日の打刻を出す
+    var sid=$('ed-staff').value, day=$('ed-day').value, g=sid&&day?groups[sid+'|'+day.replace(/-/g,'/')]:null;
+    if(g){openEditor(g,$('add-slot'));return}
+    marks();
+  }
+  function save(){
+    var reason=$('ed-reason').value; if(reason==='other')reason=$('ed-other').value.trim();
+    var sid=cur.g?cur.g.sid:$('ed-staff').value;
+    if(!sid){showErr('ed-err','スタッフを選んでください');return}
+    if(!baseDay()){showErr('ed-err','営業日を選んでください');return}
+    var c=changes(), bad=c.filter(function(x){return x.bad})[0];
+    if(bad){showErr('ed-err',bad.bad);return}
+    if(!c.length){showErr('ed-err','変わったところがありません');return}
+    if(!reason){showErr('ed-err','理由を選んでください');return}
+    // 取消を先に、そのあと時刻の早い順(出勤を先に入れると、退勤が同じ営業日になる)
+    c.sort(function(a,b){var x=a.at||'',y=b.at||'';return x<y?-1:x>y?1:0});
+    var key=sid+'|'+baseDay().replace(/-/g,'/'), done=0;
+    $('ed-save').disabled=true;showErr('ed-err','');
+    (function step(){
+      if(done===c.length){$('ed-save').disabled=false;load();return}
+      var d=c[done]; d.reason=reason; if(d.action==='add')d.staffId=sid;
+      Auth.call('attendance.fix',d,S.token).then(function(r){
+        if(r.ok){done++;step();return}
+        $('ed-save').disabled=false;
+        if(Auth.expired(r))return;
+        var msg=r.message||'保存できませんでした';
+        if(!done){showErr('ed-err',msg);return}
+        load().then(function(){showErr('err',done+'件は保存しました。残りは保存できませんでした: '+msg+(groups[key]?' もう一度「直す」を押してください。':''));$('err').scrollIntoView({block:'center'})});
       });
-    }
+    })();
+  }
+  document.addEventListener('click',function(e){
+    var b=e.target.closest('button[data-k]');if(!b)return;
+    var g=groups[b.dataset.k];if(g)openEditor(g,b.closest('.item'));
   });
   $('show').onclick=load;
-  $('addbtn').onclick=function(){openEditor('add')};
+  $('addbtn').onclick=function(){openEditor(null,$('add-slot'))};
+  $('ed-more').onclick=function(){addRow('bs');preset()};
+  $('ed-staff').onchange=pickNew; $('ed-day').onchange=pickNew;
+  $('ed-reason').onchange=function(){cur.touched=true;$('ed-other-wrap').hidden=this.value!=='other'};
   $('ed-save').onclick=save;
-  $('ed-cancel').onclick=function(){$('editor').hidden=true};
+  $('ed-cancel').onclick=closeEditor;
 
   // スタッフ一覧(名簿)は、シフト管理のAPIから取る(有効な人だけ。タブレット用アカウントは入らない)
   Auth.call('attendance.staffList',{},S.token).then(function(r){
