@@ -10,9 +10,9 @@
   function inWindows(start, end, breaks, windows) {
     var total = 0;
     windows.forEach(function (w) {
-      var m = overlap(start, end, w[0], w[1]);
-      (breaks || []).forEach(function (b) { m -= down(overlap(Math.max(b[0], start), Math.min(b[1], end), w[0], w[1])); });
-      total += Math.max(0, m);
+      var m = overlap(start, end, w[0], w[1]), b0 = 0;
+      (breaks || []).forEach(function (b) { b0 += overlap(Math.max(b[0], start), Math.min(b[1], end), w[0], w[1]); });
+      total += Math.max(0, m - up(b0));
     });
     return total;
   }
@@ -29,7 +29,7 @@
     r.start = up(r.rawIn); r.end = Math.max(r.start, down(r.rawOut));
     var breaks = has('brk') ? [] : (src.breaks || []), sum = 0;
     breaks.forEach(function (b) { sum += overlap(b[0], b[1], r.start, r.end); });
-    r.brk = Math.min(r.end - r.start, has('brk') ? ed.brk : down(sum)); // 打刻の休憩は15分未満を切り捨て
+    r.brk = Math.min(r.end - r.start, has('brk') ? ed.brk : up(sum)); // 打刻の休憩は15分単位に切り上げ
     r.work = r.end - r.start - r.brk;
     r.early = Math.min(r.work, inWindows(r.start, r.end, breaks, EARLY));
     r.night = Math.min(r.work, inWindows(r.start, r.end, breaks, NIGHT));
