@@ -82,7 +82,8 @@ table.sales td small{display:block;color:var(--muted);font-size:12px}
       <ul>
         <li>売上 = 現金 + 電子マネー</li>
         <li>客単価 = 売上 ÷ 客数(円未満切り捨て)</li>
-        <li>数字が読み取れなかった日(要確認)は、合計に入れていません。</li>
+        <li>数字が読み取れなかった区分は、合計に入れていません。</li>
+        <li>昼の売上報告がない日は、要確認にします。</li>
       </ul></div>
   </section>
 
@@ -101,7 +102,7 @@ table.sales td small{display:block;color:var(--muted);font-size:12px}
     <ul class="chk-list" id="chk"></ul>
     <div class="hint">
       <ul>
-        <li>元データの入力ミスなどで、数字を確かめる必要がある行です。</li>
+        <li>報告がない、入力ミスがあるなど、確かめる必要がある行です。</li>
         <li>スプレッドシートの「売上報告」を直せば、ここにも反映されます。</li>
       </ul></div>
   </section>
@@ -174,7 +175,7 @@ table.sales td small{display:block;color:var(--muted);font-size:12px}
     function Total(){this.sales=0;this.cash=0;this.emoney=0;this.guests=0;this.groups=0;this.days=0;this.warn=0;this.gap=0}
     order.forEach(function(k){
       var d=days[k], L=agg(d.lunch), N=agg(d.night), ym=k.slice(0,4)+'-'+k.slice(5,7);
-      var bad=!L.ok||!N.ok||d.list.some(function(x){return x.status!=='有効'}), s=L.sales+N.sales;
+      var bad=!L.has||!L.ok||!N.ok||d.list.some(function(x){return x.status!=='有効'}), s=L.sales+N.sales;
       var di={day:k,L:L,N:N,s:s,g:L.gap+N.gap,bad:bad,guests:L.guests+N.guests};
       d.info=di;
       var m=months[ym]; if(!m){m=months[ym]=new Total();m.ym=ym;mOrder.push(ym)}
@@ -182,6 +183,7 @@ table.sales td small{display:block;color:var(--muted);font-size:12px}
         if(s>0||di.guests>0)t.days++;
         t.sales+=s;t.cash+=L.cash+N.cash;t.emoney+=L.emoney+N.emoney;t.guests+=di.guests;t.groups+=L.groups+N.groups;t.gap+=di.g;if(bad)t.warn++;
       });
+      if(!L.has) chk.push((+k.slice(0,4))+'/'+(+k.slice(5,7))+'/'+(+k.slice(8,10))+' 昼 — 売上報告がありません');
       d.list.forEach(function(x){ if(x.status!=='有効'||!usable(x)) chk.push((+k.slice(0,4))+'/'+(+k.slice(5,7))+'/'+(+k.slice(8,10))+' '+x.kind+' — '+(x.memo?esc(x.memo):(x.status!=='有効'?esc(x.status):'数字が空欄です'))); });
     });
 
@@ -190,7 +192,7 @@ table.sales td small{display:block;color:var(--muted);font-size:12px}
       order.forEach(function(k){
         var di=days[k].info, dt=new Date(+k.slice(0,4),+k.slice(5,7)-1,+k.slice(8,10)), w='日月火水木金土'.charAt(dt.getDay()), cls=w==='土'?'sat':(w==='日'?'sun':'');
         function cell(a){return a.has?(a.ok?yen(a.sales)+'<small>'+a.guests+'人 '+a.groups+'組</small>':'<span class="flag">要確認</span>'):'―'}
-        body+='<tr><td><span class="'+cls+'">'+(+k.slice(5,7))+'/'+(+k.slice(8,10))+'('+w+')</span>'+(di.bad?' <span class="flag">要確認</span>':'')+'</td><td>'+cell(di.L)+'</td><td>'+cell(di.N)+'</td><td>'+((di.L.ok&&di.N.ok)?'<b>'+yen(di.s)+'</b><small>'+di.guests+'人</small>':'―')+'</td><td>'+(di.g?yen(di.g):'')+'</td></tr>';
+        body+='<tr><td><span class="'+cls+'">'+(+k.slice(5,7))+'/'+(+k.slice(8,10))+'('+w+')</span>'+(di.bad?' <span class="flag">要確認</span>':'')+'</td><td>'+(di.L.has?cell(di.L):'<span class="flag">要確認</span>')+'</td><td>'+cell(di.N)+'</td><td>'+((di.L.ok&&di.N.ok)?'<b>'+yen(di.s)+'</b><small>'+di.guests+'人</small>':'―')+'</td><td>'+(di.g?yen(di.g):'')+'</td></tr>';
       });
       $('tbl').innerHTML='<thead><tr><th>営業日</th><th>昼(売上)</th><th>夜(売上)</th><th>1日の売上</th><th>誤差</th></tr></thead><tbody>'+
         (body||'<tr><td colspan="5" style="text-align:center;padding:24px">この月の売上報告はありません。</td></tr>')+'</tbody>'+
@@ -223,7 +225,7 @@ table.sales td small{display:block;color:var(--muted);font-size:12px}
     cards.push(['客数',yen(tot.guests)+'人',yen(tot.groups)+'組'],['客単価','¥'+yen(per),''],['要確認',tot.warn+'日','']);
     $('kpi').innerHTML=cards.map(function(c){return '<div class="kpi"><small>'+c[0]+'</small><b>'+c[1]+'</b><em>'+c[2]+'</em></div>'}).join('');
     $('chk').innerHTML=chk.map(function(t){return '<li>'+t+'</li>'}).join(''); $('chk-card').hidden=!chk.length;
-    // Excel用のデータ(画面と同じ集計。数字が欠けた日は空欄にして「要確認」と書く)
+    // Excel用のデータ(画面と同じ集計。数字が欠けた区分は空欄にし、備考に「要確認」と書く)
     xl={days:[],months:null,years:null,tot:tot};
     order.forEach(function(k){
       var di=days[k].info, dt=new Date(+k.slice(0,4),+k.slice(5,7)-1,+k.slice(8,10)), w='日月火水木金土'.charAt(dt.getDay()), L=di.L, N=di.N, both=L.ok&&N.ok;
